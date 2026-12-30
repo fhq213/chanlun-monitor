@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缠论图表 · chartapi</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #fff; color: #1f2329;
+               font-family: system-ui, "Microsoft YaHei", sans-serif; }
+  #bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+         padding: 8px 12px; border-bottom: 1px solid #e6e8eb; font-size: 13px; }
+  #bar input[type=text], #bar select { padding: 4px 8px; border: 1px solid #d6dae0;
+         border-radius: 6px; font-size: 13px; }
+  #bar button { padding: 4px 12px; border: 1px solid #d6dae0; border-radius: 6px;
+         background: #f7f8fa; cursor: pointer; font-size: 13px; }
+  #bar button:hover { background: #eef0f3; }
+  #bar label { display: inline-flex; align-items: center; gap: 3px; color: #5f5e5a;
+         user-select: none; }
+  #sep { width: 1px; height: 18px; background: #e6e8eb; }
+  #trend { color: #8a6a24; }
+  #yaxis { color: #8a9099; }
+  #status { margin-left: auto; color: #8a9099; }
+  #chart { width: 100%; height: calc(100vh - 45px); }
+
+  /* 深色主题（由 main.js 在 <html> 上加 .dark 触发） */
+  html.dark, html.dark body { background: #111111; color: #e3e6ea; }
+  html.dark #bar { border-bottom-color: #2a2a2a; }
+  html.dark #bar input[type=text], html.dark #bar select {
+    background: #1b1b1b; color: #e3e6ea; border-color: #3a3a3a; }
+  html.dark #bar button { background: #1b1b1b; color: #e3e6ea; border-color: #3a3a3a; }
+  html.dark #bar button:hover { background: #262626; }
+  html.dark #bar label { color: #a6acb5; }
+  html.dark #sep { background: #2a2a2a; }
+  html.dark #trend { color: #d4a017; }
+  html.dark #status, html.dark #yaxis { color: #a6acb5; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <input id="symbol" type="text" value="BTCUSDT" size="10" spellcheck="false">
+    <select id="interval">
+      <option>1m</option><option>5m</option><option selected>15m</option>
+      <option>30m</option><option>1h</option><option>4h</option><option>1d</option>
+    </select>
+    <button id="load">加载</button>
+    <button id="export" title="把当前图表导出为 PNG（含所有缠论图层）">导出PNG</button>
+    <button id="theme" title="切换深色 / 浅色">深色</button>
+    <span id="yaxis" title="双击图表可在「Y轴自适应 / 锁定」间切换">Y轴:自适应</span>
+    <span id="sep"></span>
+    <label><input type="checkbox" id="ly-fx" checked>分型</label>
+    <label><input type="checkbox" id="ly-bi" checked>笔</label>
+    <label title="笔的内部分型直连得到的「近似次级别笔」——用来看被主笔吞掉的摆动。
+⚠️ 该层来自 czsc 的 fake_bis，**只在 BI_ENGINE=czsc 时有数据**；
+自研笔（refined，本机当前口径）下为空（见 docs/02-审查与审计/自研笔迁移完成度评估_2026-09-26.md）。"
+      ><input type="checkbox" id="ly-fbi">次级别笔</label>
+    <label><input type="checkbox" id="ly-zs" checked>中枢</label>
+    <label><input type="checkbox" id="ly-seg" checked>段</label>
+    <label><input type="checkbox" id="ly-szs" checked>段中枢</label>
+    <label><input type="checkbox" id="ly-hl" checked>高级别</label>
+    <label><input type="checkbox" id="ly-sdiv" checked>段背驰</label>
+    <label><input type="checkbox" id="ly-win" checked>段背驰窗口</label>
+    <label><input type="checkbox" id="ly-sigbi" checked>笔级信号</label>
+    <label><input type="checkbox" id="ly-sigseg" checked>段买卖点</label>
+    <span id="sep"></span>
+    <span id="trend"></span>
+    <span id="status">…</span>
+  </div>
+  <div id="chart"></div>
+
+  <script src="./vendor/lightweight-charts.standalone.production.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

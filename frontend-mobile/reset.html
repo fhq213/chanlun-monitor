@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>缠论监测 · 清缓存</title>
+<style>
+html,body{margin:0;background:#121212;color:#eee;font:14px -apple-system,sans-serif}
+#box{padding:32px 20px;line-height:1.7}
+b{color:#9fe7c6}
+code{color:#ffd479}
+</style>
+</head>
+<body>
+<div id="box">
+  <b>缠论监测 · 正在清理旧 WebView 缓存</b>
+  <p>如果这个页面停在 3 秒以上，请点击 <a href="/m3/?v=57&nosw=1" style="color:#9fc9ff">这里重新进入</a>。</p>
+  <p id="msg">正在注销旧 Service Worker…</p>
+</div>
+<script>
+(async () => {
+  const msg = document.getElementById('msg');
+  const step = (s) => { msg.textContent = s; };
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      step('注销 ' + regs.length + ' 个旧 Service Worker…');
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+    if (window.caches) {
+      const keys = await caches.keys();
+      step('清理 ' + keys.length + ' 个缓存…');
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    step('清理完成，正在进入最新图表…');
+    setTimeout(() => location.replace('/m3/?v=57&nosw=1'), 700);
+  } catch (e) {
+    step('清理失败：' + e + '，点击上方链接重试');
+  }
+})();
+</script>
+</body>
+</html>

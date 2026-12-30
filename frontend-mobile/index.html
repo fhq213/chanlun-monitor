@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#121212">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>缠论监测</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=20261223f">
+</head>
+<body>
+<div id="app">
+  <header id="topbar"></header>
+  <main id="screen"></main>
+  <nav id="tabbar"></nav>
+</div>
+<div id="toast"></div>
+
+<!-- 信号详情 sheet（task-16）：QJT 生命周期 / 级别快照 / 人工反馈。
+     默认隐藏；由 app.js 的 openSigDetail() 填充 #sheetContent 并加 .open。 -->
+<div id="sheet" class="sheet" aria-hidden="true">
+  <div class="sheet-mask" data-sheet-close="1"></div>
+  <div class="sheet-body" role="dialog" aria-modal="true" aria-label="信号详情">
+    <div class="sheet-hd"><span class="sttl">信号详情</span><span class="spacer"></span>
+      <button class="sheet-x" data-sheet-close="1" aria-label="关闭">×</button></div>
+    <div id="sheetContent"></div>
+  </div>
+</div>
+
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="app.js?v=20261230a"></script>
+<script src="chart.js?v=20261227a"></script>
+<script>
+// 2026-11-15 R50：/m2/ 与 ?nosw=1 是干净入口，不注册 Service Worker。
+const _nosw = /[?&]nosw=1/.test(location.search) || location.pathname.startsWith('/m2/');
+if (!_nosw && 'serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js', { scope: '/m/' }).catch(function () {});
+  });
+}
+</script>
+<script>window.__boot && window.__boot();</script>
+</body>
+</html>

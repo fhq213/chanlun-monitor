@@ -1,0 +1,11 @@
+# 开发依赖——人类维护的顶层依赖清单
+# 用 pip-compile 生成 requirements-dev.lock：
+#   pip-compile requirements-dev.in -o requirements-dev.lock
+
+-r requirements-panel.in
+
+pytest>=7.0
+pytest-cov>=4.1
+ruff>=0.5
+mypy>=1.8
+pip-tools>=7.0

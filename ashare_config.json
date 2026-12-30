@@ -1,0 +1,35 @@
+{
+  "enabled": false,
+  "poll_seconds": 30,
+  "symbols": [
+    {
+      "code": "600519.SH",
+      "name": "贵州茅台"
+    },
+    {
+      "code": "000001.SZ",
+      "name": "平安银行"
+    },
+    {
+      "code": "300750.SZ",
+      "name": "宁德时代"
+    },
+    {
+      "code": "601318.SH",
+      "name": "中国平安"
+    }
+  ],
+  "intervals": [
+    "15m",
+    "1d"
+  ],
+  "push": {
+    "bi": true,
+    "segment": true,
+    "segment_div": true,
+    "fill": true,
+    "fill_resonance_only": false
+  },
+  "archived": true,
+  "archive_reason": "未完善方案，2026-11-14 封存，不启动（未接自监督/节假日日历/A股专属深链/LevelGraph-QJT）"
+}

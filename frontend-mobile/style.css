@@ -1,0 +1,600 @@
+/* 缠论监测 · 移动端 H5
+ *
+ * 设计口径：与 mobile/ui/preview.html 同一套 token（取值来自 theme.py），
+ * 目标是"单手可操作 + 深色不刺眼 + 数字等宽不跳动"。
+ *
+ * 三条实现约束：
+ *   1. 只用 CSS 变量，不在 JS 里写死颜色（K线图除外，lightweight-charts 不吃 CSS 变量）
+ *   2. 触控目标 ≥ 40px，底部导航吃 safe-area-inset-bottom（全面屏手势区）
+ *   3. 任何列表都要能在"没有数据"时显示原因，不能白屏
+ */
+
+:root{
+  --bg:#0A0A0B; --screen:#121212; --surface:#181818; --surface2:#1F1F1F;
+  --elev:#252525; --border:#2E2E2E; --border2:#3A3A3A;
+  --pri:#7C5CFF; --pri2:#9B82FF; --accent:#4CC3FF;
+  --up:#0ECB81; --down:#F6465D; --flat:#B3B3B3;
+  --t1:#FFFFFF; --t2:#B3B3B3; --t3:#8C8C8C; --t4:#5A5A5A;
+  --buy1:#E0AC4B; --buy2:#62B8B6; --buy3:#A08BD8;
+  --sell1:#DB8A76; --sell2:#D48AAD; --sell3:#93A7D4;
+  --segbuy1:#7D9AD6; --segsell1:#D87AA2;
+  --nav-h:56px;
+}
+
+*{box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased;}
+html,body{height:100%;}
+body{
+  background:var(--screen); color:var(--t1);
+  font-family:-apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  font-size:14px; line-height:1.45;
+  overscroll-behavior-y:none;
+}
+button{font:inherit; color:inherit; background:none; border:0; cursor:pointer;}
+a{color:var(--pri2); text-decoration:none;}
+
+#app{
+  height:100dvh; display:flex; flex-direction:column;
+  padding-top:env(safe-area-inset-top);
+}
+
+/* ---------------------------------------------------------------- 顶部 */
+#topbar{
+  flex:0 0 auto; display:flex; align-items:center; gap:10px;
+  padding:10px 16px 10px; min-height:50px;
+}
+#topbar .ttl{font-size:19px; font-weight:750; letter-spacing:-.01em;
+  flex:0 0 auto; white-space:nowrap;}
+#topbar .sub{font-size:11px; color:var(--t4); font-weight:600; letter-spacing:.04em;
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+#topbar .spacer{flex:1;}
+
+.livedot{display:inline-flex; align-items:center; gap:6px; font-size:11px;
+  font-weight:650; color:var(--t3);}
+.livedot i{width:7px; height:7px; border-radius:50%; background:var(--t4); display:block;}
+.livedot.ok{color:#78D9AE;}
+.livedot.ok i{background:#3FD08A; box-shadow:0 0 0 3px rgba(63,208,138,.15);}
+.livedot.bad{color:#FF8A93;}
+.livedot.bad i{background:#F6465D;}
+
+/* ---------------------------------------------------------------- 屏幕容器 */
+main{
+  flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden;
+  -webkit-overflow-scrolling:touch; padding:0 14px 18px;
+  /* 隐藏滚动条：手机上没人拖条，而桌面浏览器/无头截图的滚动条会
+     直接压在图表右侧价格刻度上（实测把 74000~85000 的数字盖掉一截）。 */
+  scrollbar-width:none; -ms-overflow-style:none;
+}
+main::-webkit-scrollbar{width:0; height:0; display:none;}
+main.nopad{padding:0;}
+.sect{
+  font-size:11px; font-weight:700; letter-spacing:.09em; color:var(--t4);
+  margin:16px 2px 8px; display:flex; align-items:center; gap:8px;
+}
+.sect .spacer{flex:1;}
+.sect .cnt{color:var(--t3); font-weight:600; letter-spacing:0;}
+
+.card{background:var(--surface); border:1px solid var(--border); border-radius:14px;}
+
+/* ---------------------------------------------------------------- 底部导航 */
+#tabbar{
+  flex:0 0 auto; height:calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding-bottom:env(safe-area-inset-bottom);
+  display:flex; align-items:stretch;
+  background:rgba(15,15,17,.96); border-top:1px solid #1E1E22;
+  backdrop-filter:blur(12px);
+}
+#tabbar .nv{
+  flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:3px; padding-top:2px; -webkit-tap-highlight-color:transparent;
+}
+#tabbar .nv svg{width:21px; height:21px; stroke:#6B6B76; fill:none;
+  stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+#tabbar .nv .lb{font-size:9.5px; color:#6B6B76; font-weight:600;}
+#tabbar .nv.on svg{stroke:var(--pri2);}
+#tabbar .nv.on .lb{color:#B9A5FF;}
+
+/* ---------------------------------------------------------------- 总览 */
+.hero{padding:2px 4px 10px;}
+.hero .row{display:flex; align-items:baseline; gap:10px;}
+.hero .px{font-size:34px; font-weight:800; letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;}
+.hero .chg{font-size:13px; font-weight:700; font-variant-numeric:tabular-nums;}
+.hero .meta{font-size:11px; color:var(--t4); margin-top:3px;
+  font-variant-numeric:tabular-nums;}
+.up{color:var(--up);} .down{color:var(--down);} .flat{color:var(--t3);}
+
+.pstat{display:flex; gap:8px; margin:4px 0 12px;}
+.pstat .p{
+  flex:1; background:var(--surface); border:1px solid var(--border); border-radius:11px;
+  padding:8px 10px; display:flex; flex-direction:column; gap:2px; min-width:0;
+}
+.pstat .p .n{font-size:10px; color:var(--t4); font-weight:700; letter-spacing:.04em;}
+.pstat .p .v{font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:5px;}
+.pstat .p .v i{width:6px;height:6px;border-radius:50%;background:var(--t4);flex:0 0 auto;}
+.pstat .p .v i.g{background:#3FD08A;}
+.pstat .p .v i.r{background:#F6465D;}
+
+.kpis{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:4px;}
+.kpi{background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:11px 12px;}
+.kpi .k{font-size:10.5px; color:var(--t4); font-weight:650; letter-spacing:.03em;}
+.kpi .v{font-size:20px; font-weight:800; margin-top:2px;
+  font-variant-numeric:tabular-nums; letter-spacing:-.01em;}
+.kpi .v small{font-size:11px; font-weight:600; color:var(--t3); margin-left:3px;}
+
+/* 组合卡片 */
+.tgt{display:flex; align-items:center; gap:10px; padding:10px 12px;
+  border-bottom:1px solid #1C1C1F;}
+.tgt:last-child{border-bottom:0;}
+.tgt .l{min-width:0; flex:1;}
+.tgt .nm{font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:6px;}
+.tgt .nm .iv{font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:4px;
+  background:rgba(124,92,255,.16); color:#B9A5FF;}
+.tgt .sub{font-size:10.5px; color:var(--t4); margin-top:2px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.tgt .r{text-align:right; flex:0 0 auto;}
+.tgt .r .p{font-size:13px; font-weight:700; font-variant-numeric:tabular-nums;}
+.tgt .r .s{font-size:10px; margin-top:2px;}
+
+/* 信号行 */
+.sig{display:flex; align-items:center; gap:9px; padding:9px 12px;
+  border-bottom:1px solid #1C1C1F;}
+.sig:last-child{border-bottom:0;}
+.sig .bar{width:3px; align-self:stretch; border-radius:2px; flex:0 0 3px;}
+.sig .bar.buy{background:var(--up);} .sig .bar.sell{background:var(--down);}
+.sig .bar.info{background:var(--t4);}
+.sig .l{flex:1; min-width:0;}
+.sig .nm{font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px;}
+.sig .nm .tag{font-size:9px; font-weight:700; padding:1px 5px; border-radius:4px;
+  background:var(--surface2); color:var(--t3);}
+.sig .nm .tag.pushed{background:rgba(63,208,138,.14); color:#5FD9A4;}
+.sig .meta{font-size:10.5px; color:var(--t4); margin-top:1px;
+  font-variant-numeric:tabular-nums;}
+.sig .p{font-size:13px; font-weight:700; font-variant-numeric:tabular-nums;
+  text-align:right;}
+
+/* ---------------------------------------------------------------- 芯片 / 筛选 */
+.chips{display:flex; gap:7px; overflow-x:auto; padding:2px 0 10px;
+  scrollbar-width:none;}
+.chips::-webkit-scrollbar{display:none;}
+.chip{
+  flex:0 0 auto; font-size:12px; font-weight:650; padding:6px 12px; border-radius:9px;
+  background:var(--surface); border:1px solid var(--border); color:var(--t3);
+  white-space:nowrap; -webkit-tap-highlight-color:transparent;
+}
+.chip.on{background:#2C2540; border-color:#4A3C74; color:#C6B4FF;}
+
+/* ---------------------------------------------------------------- 链路透视 */
+/* 日志框**自己滚动**，不靠外层 main。
+ * 原因：原先靠 main 滚到底时，顶部的日志源芯片会被一起顶出屏幕，
+ * 想换日志就得先把页面拉回去 —— 手机上很别扭。
+ */
+.logwrap{
+  background:#0C0C0E; border:1px solid #1E1E22; border-radius:12px;
+  padding:9px 10px; font-family:"SF Mono",Consolas,"Cascadia Mono",monospace;
+  font-size:10.5px; line-height:1.62;
+  height:calc(100dvh - 254px); min-height:200px;
+  overflow-y:auto; overflow-x:hidden;
+  /* 隐藏滚动条：手机无拖动条需求，而细滚动条会直接压住最右一列字符
+     （日志是等宽 break-all 换行，被盖住就看不清）。 */
+  scrollbar-width:none; -ms-overflow-style:none;
+}
+.logwrap::-webkit-scrollbar{width:0; height:0; display:none;}
+.logline{
+  /* 用 inline 流而不是 flex：flex 会让长 URL 换行后回到第 0 列（时间列左侧），
+   * 看起来像"标签单独占一行"。inline 流换行只是缩进丢失，符合日志阅读习惯。 */
+  white-space:pre-wrap; word-break:break-all;
+}
+.logline .t{color:#5A5A63; font-variant-numeric:tabular-nums;}
+.logline .g{color:#7D9AD6; margin:0 5px;}
+.logline .x{color:#C8C8CE;}
+.logline.lv-WARNING .x{color:#E0AC4B;}
+.logline.lv-ERROR .x,.logline.lv-CRITICAL .x{color:#FF8087;}
+.logline.lv-DEBUG .x{color:#6E6E78;}
+.logline.raw .x{color:#9A9AA2;}
+.logday{
+  color:#4A4A52; font-size:9.5px; letter-spacing:.08em; margin:7px 0 3px;
+  padding-top:5px; border-top:1px dashed #1E1E22;
+}
+.logday:first-child{margin-top:0; border-top:0; padding-top:0;}
+.logfoot{display:flex; align-items:center; gap:8px; margin-top:7px;
+  font-size:10px; color:var(--t4); font-variant-numeric:tabular-nums;}
+
+/* ---------------------------------------------------------------- 设置 */
+.grp{margin-bottom:14px;}
+.grp .ghd{font-size:11px; font-weight:700; letter-spacing:.09em; color:var(--t4);
+  margin:0 2px 7px;}
+.row{display:flex; align-items:center; gap:12px; padding:11px 13px;
+  border-bottom:1px solid #1C1C1F; min-height:46px;}
+.row:last-child{border-bottom:0;}
+.row .rl{flex:1; min-width:0;}
+.row .rt{font-size:13.5px; font-weight:650;}
+.row .rs{font-size:10.5px; color:var(--t4); margin-top:1px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.sw{width:44px; height:26px; border-radius:13px; background:#2E2E36; position:relative;
+  flex:0 0 44px; transition:background .16s;}
+.sw i{position:absolute; top:2.5px; left:2.5px; width:21px; height:21px; border-radius:50%;
+  background:#8A8A93; transition:left .16s, background .16s;}
+.sw.on{background:var(--pri);}
+.sw.on i{left:20.5px; background:#fff;}
+
+.note{font-size:11px; color:var(--t4); line-height:1.7; padding:10px 4px 0;}
+
+/* ---------------------------------------------------------------- 状态块 */
+.empty{text-align:center; padding:34px 18px; color:var(--t4); font-size:12.5px;
+  line-height:1.8;}
+.empty b{display:block; color:var(--t3); font-size:13.5px; margin-bottom:5px;}
+.empty code{background:var(--surface2); padding:2px 6px; border-radius:5px;
+  font-size:11px; color:var(--t2);}
+
+.err{margin:10px 0; padding:11px 13px; border-radius:11px;
+  background:rgba(246,70,93,.08); border:1px solid rgba(246,70,93,.28);
+  color:#FF9AA2; font-size:12px; line-height:1.6;}
+.err b{color:#FFB3B9; display:block; margin-bottom:3px;}
+
+.skel{height:14px; border-radius:6px; background:linear-gradient(90deg,#1A1A1D,#232327,#1A1A1D);
+  background-size:200% 100%; animation:sk 1.2s infinite;}
+@keyframes sk{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+
+/* ---------------------------------------------------------------- 图表页 */
+#chartbar{display:flex; align-items:center; gap:8px; padding:4px 14px 8px;
+  min-width:0;}
+#chartbar .sym{font-size:15px; font-weight:750; min-width:0; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap;}
+#chartbar .iv{font-size:10px; font-weight:700; padding:2px 6px; border-radius:5px;
+  background:rgba(124,92,255,.16); color:#B9A5FF;}
+#chartbar .spacer{flex:1;}
+.ohlc{display:flex; gap:12px; padding:0 14px 8px; font-size:10.5px;
+  color:var(--t4); font-variant-numeric:tabular-nums; flex-wrap:wrap;}
+.ohlc b{color:var(--t2); font-weight:650;}
+#chartbox{position:relative; height:calc(100dvh - 440px); min-height:240px;
+  margin:0 6px; border-radius:12px; overflow:hidden; background:#0E0E10;
+  touch-action:none;}
+/* 🔴 三层必须显式 z-index：lightweight-charts 在 #chart 内部自己建 canvas
+   并带 transform 形成层叠上下文，同为 position:absolute 的兄弟节点靠 DOM 顺序
+   抢不过它 —— 实测中枢在 overlay canvas 里画好了（非透明像素 13782 个），
+   截图上却完全看不见，就是被图表画布盖住了。 */
+#chart{position:absolute; inset:0; z-index:1;}
+#overlay{position:absolute; inset:0; pointer-events:none; z-index:2;}
+#overlayPos{position:absolute; inset:0; pointer-events:none; z-index:2;}
+#chartmsg{position:absolute; inset:0; z-index:3; display:flex; align-items:center;
+  justify-content:center; text-align:center; padding:20px; font-size:12px;
+  color:var(--t4); background:rgba(14,14,16,.9);}
+#chartmsg.hide{display:none;}
+.legend{display:flex; gap:12px; padding:8px 16px 0; font-size:10px; color:var(--t4);
+  flex-wrap:wrap;}
+.legend span{display:inline-flex; align-items:center; gap:5px;}
+.legend i{width:12px; height:3px; border-radius:2px; display:block;}
+
+/* ---------------------------------------------------------------- toast */
+#toast{
+  position:fixed; left:50%; bottom:calc(var(--nav-h) + 26px); transform:translate(-50%,14px);
+  background:#26262C; color:#EDEDF2; font-size:12px; padding:9px 16px; border-radius:10px;
+  box-shadow:0 8px 26px rgba(0,0,0,.55); opacity:0; pointer-events:none;
+  transition:opacity .18s, transform .18s; z-index:99; max-width:82vw; text-align:center;
+}
+#toast.show{opacity:1; transform:translate(-50%,0);}
+
+/* ---------------------------------------------------------------- 图表页控件（2026-11-08） */
+.chips.ctl{align-items:center; padding-bottom:8px;}
+.chips .clab{
+  flex:0 0 auto; font-size:10px; font-weight:700; letter-spacing:.06em;
+  color:var(--t4); padding-right:1px; white-space:nowrap;
+}
+.chips .clab.dim{color:var(--t4); font-weight:600; letter-spacing:0;}
+.chips .clab + .chip{margin-left:0;}
+.chip.lyr{display:inline-flex; align-items:center; gap:5px;}
+.chip.lyr i{width:8px; height:8px; border-radius:2px; display:block; flex:0 0 auto; opacity:.9;}
+.chip.lyr:not(.on) i{opacity:.35;}
+.chip.lyr:not(.on){color:var(--t4); border-color:var(--border);}
+.kstatus{
+  display:flex; flex-wrap:wrap; gap:3px 12px;
+  padding:0 14px 8px; font-size:10.5px; color:var(--t4);
+  font-variant-numeric:tabular-nums;
+}
+.kstatus b{color:var(--t2); font-weight:650;}
+.kstatus .dim{color:var(--t4); opacity:.85;}
+.ohlc .tm{color:var(--t3); font-weight:650;}
+.legend i.ln{width:14px; height:3px; border-radius:2px;}
+.legend i.box{width:10px; height:8px; border-radius:2px;}
+.legend i.ar{width:0; height:0; background:transparent !important;
+  border-left:5px solid transparent; border-right:5px solid transparent;
+  border-bottom:8px solid var(--up);}
+.legend i.cir{width:8px; height:8px; border-radius:50%;}
+.legend i.sq{width:8px; height:8px; border-radius:2px;}
+
+/* ---------------------------------------------------------------- 设置页：监控组合 */
+.row.mon{padding:10px 13px;}
+.row.mon .iv{
+  display:inline-block; margin-left:7px; padding:1px 6px; border-radius:5px;
+  background:var(--surface2); color:var(--t3); font-size:10px; font-weight:700;
+}
+.row.mon .del{
+  flex:0 0 auto; width:30px; height:30px; border-radius:8px;
+  color:#FF8A93; font-size:18px; line-height:1; display:flex;
+  align-items:center; justify-content:center;
+}
+.row.mon .del:active{background:rgba(246,70,93,.14);}
+.addrow{display:flex; gap:7px; align-items:center;
+  padding:10px 12px; border-top:1px solid var(--border); flex-wrap:wrap;}
+.inp{
+  flex:1 1 120px; min-width:0; height:38px; padding:0 11px;
+  background:var(--surface2); border:1px solid var(--border); border-radius:10px;
+  color:var(--t1); font:inherit; font-size:13px; outline:none;
+}
+.inp:focus{border-color:var(--pri);}
+.inp::placeholder{color:var(--t4);}
+select.inp{flex:0 0 84px; color:var(--t2);}
+select.inp option{background:var(--surface2); color:var(--t1);}
+.btn{
+  flex:0 0 auto; height:38px; padding:0 16px; border-radius:10px;
+  background:var(--pri); color:#fff; font-size:13px; font-weight:750;
+}
+.btn:active{background:#6A4EE0;}
+#symSuggest{padding:0 0 2px;}
+#symSuggest .chip{font-size:11px;}
+
+/* 图表页：可换行的图层行 / 顶栏周期下拉 */
+.chips.wrap{flex-wrap:wrap; overflow:visible;}
+.msel{
+  height:30px; padding:0 8px; border-radius:9px;
+  background:var(--surface); border:1px solid var(--border);
+  color:var(--t2); font:inherit; font-size:12px; font-weight:700; outline:none;
+}
+.msel option{background:var(--surface2); color:var(--t1);}
+#chartbar .msel{flex:0 0 auto;}
+.legend{padding:2px 14px 6px; gap:10px;}
+.legend i.dashline{
+  background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 8px) !important;
+  width:14px; height:3px;
+}
+.trendhint{font-size:10px;line-height:1.5;padding:2px 8px 4px;color:#b9b9c6;display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline}
+.trendhint .thlab{font-size:9px;color:#77778a;padding:1px 4px;border:1px solid #333;border-radius:4px}
+.trendhint .thsep{color:#444}
+/* 监控品种折叠下拉 */
+.monpick{margin:0 0 8px; border:1px solid var(--border); border-radius:10px;
+  background:var(--surface); overflow:hidden;}
+.monpick summary{list-style:none; display:flex; align-items:center; gap:7px;
+  padding:7px 10px; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+.monpick summary::-webkit-details-marker{display:none;}
+.monpick summary .cnt{font-size:10px; color:var(--t4); font-weight:600; margin-left:auto;}
+.monpick summary .car{color:var(--t3); font-size:11px; transition:transform .16s ease;
+  transform-origin:center;}
+.monpick[open] summary .car{transform:rotate(180deg);}
+.monpick .chips{padding:2px 9px 9px; margin:0; border-top:1px solid var(--border);}
+.monpick + .monpick{margin-top:0;}
+/* 图例折叠 */
+.legendpick .legend{padding:6px 10px 10px; margin:0; border-top:1px solid var(--border);}
+.ver{font-size:10px; font-weight:700; color:var(--t3); background:var(--surface2);
+  border:1px solid var(--border); border-radius:5px; padding:1px 6px; margin-left:5px;
+  white-space:nowrap;}
+
+
+/* ---------------------------------------------------------------- 信号生命周期（task-16）
+ * 列表行的 QJT/反馈小标签 + 详情入口；详情用底部 sheet（不打断导航/深链）。
+ */
+.sig .nm .tag.qjt.pending{background:rgba(224,172,75,.15); color:#E0AC4B;}
+.sig .nm .tag.qjt.confirmed{background:rgba(63,208,138,.14); color:#5FD9A4;}
+.sig .nm .tag.qjt.failed{background:rgba(246,70,93,.13); color:#FF8A93;}
+.sig .nm .tag.fb{background:var(--surface2); color:var(--t2);}
+.sig .sigmore{
+  flex:0 0 auto; width:28px; height:28px; border-radius:8px; color:var(--t4);
+  font-size:16px; line-height:1; display:flex; align-items:center;
+  justify-content:center; -webkit-tap-highlight-color:transparent;
+}
+.sig .sigmore:active{background:var(--surface2); color:var(--t2);}
+
+/* 底部 sheet：遮罩 + 上滑面板；吃 safe-area，最长 82dvh 内部滚动 */
+.sheet{position:fixed; inset:0; z-index:60; display:none;}
+.sheet.open{display:block;}
+.sheet-mask{position:absolute; inset:0; background:rgba(0,0,0,.56);}
+.sheet-body{
+  position:absolute; left:0; right:0; bottom:0; max-height:82dvh; overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  background:var(--surface); border-top:1px solid var(--border2);
+  border-top-left-radius:16px; border-top-right-radius:16px;
+  padding:14px 16px calc(18px + env(safe-area-inset-bottom));
+  animation:sheetup .18s ease;
+}
+@keyframes sheetup{from{transform:translateY(26px); opacity:.6;} to{transform:none; opacity:1;}}
+.sheet-hd{display:flex; align-items:center; gap:10px; margin-bottom:6px;}
+.sheet-hd .sttl{font-size:15px; font-weight:750;}
+.sheet-hd .spacer{flex:1;}
+.sheet-x{width:32px; height:32px; border-radius:9px; color:var(--t3); font-size:20px;
+  display:flex; align-items:center; justify-content:center;}
+.sheet-x:active{background:var(--surface2);}
+.sheet-sec{margin:12px 0 0; border-top:1px solid #1C1C1F; padding-top:10px;}
+.sheet-sec:first-of-type{border-top:0; padding-top:0;}
+.sheet-sec h4{font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--t4);
+  margin:0 0 6px;}
+.kv{display:flex; justify-content:space-between; gap:12px; padding:4px 0;
+  font-size:12.5px; line-height:1.45;}
+.kv .k{color:var(--t4); flex:0 0 auto;}
+.kv .v{color:var(--t1); text-align:right; word-break:break-all;
+  font-variant-numeric:tabular-nums;}
+.fbbtns{display:flex; gap:8px; margin:8px 0 0;}
+.fbbtn{flex:1; height:38px; border-radius:10px; background:var(--surface2);
+  border:1px solid var(--border); font-size:13px; font-weight:700; color:var(--t2);
+  display:flex; align-items:center; justify-content:center; gap:5px;}
+.fbbtn.on{background:#2C2540; border-color:#4A3C74; color:#C6B4FF;}
+.fbbtn:active{opacity:.82;}
+.sheet textarea{
+  width:100%; min-height:54px; margin-top:8px; padding:9px 10px; resize:vertical;
+  background:var(--surface2); border:1px solid var(--border); border-radius:10px;
+  color:var(--t1); font:inherit; font-size:12.5px; outline:none; line-height:1.5;
+}
+.sheet textarea:focus{border-color:var(--pri);}
+
+/* ------------------------------------------------------------------ 图表页（R72）
+ * 目标：除图表外的一切都收进「设置」面板，页面只剩
+ *   一行操作条（品种/周期/最新价/刷新/设置） + 一行开高低收 + 图表。
+ * 分类：行情状态、监控品种、图层、显示（K线/刷新）、图例。
+ */
+#chartbar{padding:2px 14px 6px; gap:7px;}
+#chartbar .spacer{flex:1 1 0; min-width:0;}
+#chartbar .px{font-size:15px; font-weight:750; font-variant-numeric:tabular-nums;
+  letter-spacing:-.01em; color:var(--t1);}
+#chartbar .px.up{color:var(--up);}
+#chartbar .px.down{color:var(--down);}
+.ibtn{
+  flex:0 0 auto; width:34px; height:34px; border-radius:9px; display:flex;
+  align-items:center; justify-content:center; font-size:15px; line-height:1;
+  color:var(--t2); background:var(--surface); border:1px solid var(--border);
+  -webkit-tap-highlight-color:transparent;
+}
+.ibtn:active{background:var(--surface2); color:var(--t1);}
+.ohlc{padding:0 14px 6px; gap:10px; font-size:10.5px;}
+#chartbox{height:calc(100dvh - 210px); min-height:320px;}
+
+/* 设置面板内的分区排版：与信号详情 sheet 同一套 class，仅收紧间距 */
+.sheet-body .sheet-sec:first-of-type{margin-top:2px;}
+.sheet-body .sheet-sec h4{display:flex; align-items:center; gap:6px;}
+.sheet-body .sheet-sec h4 .cnt{color:var(--t3); font-weight:600; letter-spacing:0;}
+.sheet-body .kstatus{padding:0 0 6px; font-size:11px;}
+.sheet-body .trendhint{padding:0 0 6px;}
+.sheet-body .chips{padding:0 0 8px; margin:0; border:0;}
+.sheet-body .sheet-sec:last-of-type .chips{padding-bottom:0;}
+.sheet-body .legend{padding:0; margin:0; border:0; gap:8px 12px;}
+.sheet-body .sheet-hd .sub{font-size:10px; color:var(--t4); font-weight:600;}
+
+/* ------------------------------------------------------------------ 全屏查看（R74）
+ * 竖屏设备横过来看图：
+ *   1. 优先原生 Fullscreen + 横屏锁；
+ *   2. App 内优先用 Android 宿主桥把 Activity 切到横屏（视口真旋转，触控正常）；
+ *   3. 浏览器内用 Fullscreen + 横屏锁；
+ *   4. 都不支持时退化为「沉浸竖屏」——只隐藏界面，**不做 CSS 旋转**
+ *      （旋转会让图表库的命中测试与 overlay 尺寸错位，实测双指缩放失效）。
+ */
+.fs-exit{
+  display:none; position:absolute; z-index:9;
+  top:calc(6px + env(safe-area-inset-top)); right:calc(6px + env(safe-area-inset-right));
+  width:34px; height:34px; border-radius:10px;
+  background:rgba(18,18,22,.78); border:1px solid var(--border2); color:var(--t1);
+  font-size:15px; line-height:1; align-items:center; justify-content:center;
+  -webkit-tap-highlight-color:transparent;
+}
+body.fs-on .fs-exit{display:flex;}
+body.fs-on #topbar,
+body.fs-on #chartbar,
+body.fs-on .ohlc,
+body.fs-on #tabbar,
+body.fs-on #toast{display:none !important;}
+body.fs-on main{padding:0; overflow:hidden;}
+body.fs-on #chartbox{height:100dvh; min-height:0;}
+
+/* 原生全屏态：铺满整屏 */
+#chartbox:fullscreen,
+#chartbox:-webkit-full-screen{width:100vw; height:100vh;}
+
+
+/* 窄屏（360/384dp 手机）操作条：压缩间距和按钮，避免右上角设置按钮被裁掉。
+   实测 360px 宽时原来的 34px×4 按钮 + 14px 左右内边距会溢出约 16px。 */
+@media (max-width: 420px) {
+  #topbar{gap:8px; padding:8px 10px;}
+  #topbar .ttl{font-size:18px;}
+  #topbar .sub{min-width:0; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; text-align:right;}
+  #chartbar{gap:5px; padding:2px 10px 6px;}
+  #chartbar .sym{font-size:14px; max-width:30vw; flex:0 0 auto;}
+  #chartbar .msel{height:30px; padding:0 6px; font-size:11px;}
+  #chartbar .px{font-size:14px;}
+  .ibtn{width:30px; height:30px; font-size:14px; border-radius:8px;}
+}
+
+@media (max-width: 335px) {
+  #chartbar{gap:4px; padding:2px 8px 6px;}
+  #chartbar .sym{font-size:13px; max-width:29vw; flex:0 0 auto;}
+  #chartbar .msel{height:28px; padding:0 4px; font-size:10px;}
+  #chartbar .px{font-size:13px;}
+  .ibtn{width:28px; height:28px; font-size:13px; border-radius:7px;}
+}
+
+
+/* ---------------------------------------------------------------- 持仓条（2026-12-08）
+ * 图表下方一行实时持仓：方向/杠杆、成本、现价、浮盈亏、止损/止盈、持仓时长。
+ * 数据来自量化引擎 state/status.json（chartapi /api/m/positions 只读转发）。
+ */
+.posbar{display:flex; flex-wrap:nowrap; overflow-x:auto; gap:5px; padding:0 12px 6px;
+  align-items:center; scrollbar-width:none;}
+.posbar::-webkit-scrollbar{display:none;}
+.posbar:empty{display:none;}
+.pchip{
+  font-size:10.5px; line-height:1.5; padding:2px 7px; border-radius:999px;
+  background:var(--surface); border:1px solid var(--border); color:var(--t2);
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.pchip b{font-weight:750; color:var(--t1);}
+.pchip.dim,.pchip .dim{color:var(--t4);}
+.pchip.warn{color:#FFB74D; border-color:#8d6e63;}
+.pchip.tap{cursor:pointer;}
+.pchip.tap:active{background:var(--surface2); color:var(--t1);}
+.pchip.on.long{border-color:#1F9E76; background:rgba(14,203,129,.10);}
+.pchip.on.short{border-color:#B3453F; background:rgba(246,70,93,.10);}
+@media (max-width:420px){
+  .posbar{padding:0 10px 5px; gap:4px;}
+  .pchip{font-size:10px; padding:2px 6px;}
+}
+
+/* ---------------------------------------------------------------- 量化页 */
+#quantScreen .qhead{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; padding:2px 2px 10px;}
+#quantScreen .qhead h2{font-size:20px; margin:0;}
+.qdot{width:7px; height:7px; border-radius:50%; display:inline-block; background:#8C8C93;}
+.qdot.up{background:#0ECB81;} .qdot.down{background:#F6465D;}
+.qdim{color:#8C8C93; font-size:11px; font-weight:500;}
+.qmetrics{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:10px;}
+.qm{background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:7px 8px;}
+.qm span{display:block; font-size:10px; color:#8C8C93;}
+.qm b{display:block; font-size:15px; margin-top:2px; font-variant-numeric:tabular-nums;}
+.qm i{display:block; font-style:normal; font-size:10px; margin-top:1px;}
+.qcard{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 11px; margin-bottom:10px;}
+.qtitle{font-size:12px; font-weight:700; color:#D8D8DE; margin:8px 2px 6px; display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;}
+.qcard .qtitle{margin:0 0 6px;}
+.qcurve{width:100%; height:84px; display:block;}
+.qcurve-x{display:flex; justify-content:space-between; font-size:10px; color:#8C8C93; margin-top:2px;}
+.qcurve-y{display:flex; justify-content:space-between; font-size:10px; color:#8C8C93; margin-top:2px;}
+.qempty{font-size:12px; color:#8C8C93; padding:12px 4px;}
+.qpos{background:var(--surface); border:1px solid var(--border); border-radius:11px; padding:9px 10px; margin-bottom:7px;}
+.qpos-h{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;}
+.qpos-h b{font-size:14px;}
+.qpnl{margin-left:auto; font-weight:750; font-variant-numeric:tabular-nums; font-size:13px;}
+.qpos-b{font-size:11px; color:#B6B6C0; margin-top:3px; line-height:1.55;}
+.qpos-b b{color:#E6E6EC; font-weight:650;}
+.qpos-m{font-size:10px; color:#8C8C93; margin-top:2px;}
+.qpos-actions{display:flex; gap:6px; margin-top:7px; flex-wrap:wrap;}
+.qbtn{background:#1C1C22; border:1px solid #34343D; color:#D8D8DE; border-radius:8px; padding:5px 11px; font-size:11px; font-weight:650;}
+.qbtn:active{background:#2A2A33;}
+.qbtn-add{border-color:#27543a; color:#79c98f;}
+.qbtn-reduce{border-color:#5b3438; color:#e59a9e;}
+.qedit{margin-top:6px; font-size:11px; color:#9A9AA4;}
+.qedit summary{cursor:pointer; padding:3px 0;}
+.qedit-row{display:flex; gap:6px; align-items:flex-end; flex-wrap:wrap; margin-top:5px;}
+.qedit-row label{display:flex; flex-direction:column; gap:2px; font-size:10px; color:#8C8C93;}
+.qedit-row input{width:100px; background:#0E0E12; border:1px solid #34343D; color:#E6E6EC; border-radius:7px; padding:5px 7px; font-size:12px;}
+.qstat{display:flex; flex-wrap:wrap; gap:4px 8px; align-items:baseline; padding:3px 0; font-size:11px; color:#B6B6C0;}
+.qstat b{color:#D8D8DE; min-width:64px;}
+.qtrade{padding:6px 0; border-bottom:1px solid #1E1E24;}
+.qtrade:last-child{border-bottom:0;}
+.qtrade-h{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; font-size:12px;}
+.qtrade-h .qpnl{margin-left:auto; font-size:12px;}
+.qtrade-h .qpnl small{font-size:10px; font-weight:600;}
+.qtrade-pos{font-size:10.5px; color:#8C8C93; margin-top:2px; line-height:1.5;}
+.qtrade-pos b{color:#B6B6C0; font-weight:650;}
+.qtrade a{color:#4FC3F7; text-decoration:none;}
+.qtrades-more{margin-top:2px;}
+.qtrades-toggle,.qcurve-toggle{display:flex; align-items:center; justify-content:center; gap:4px; width:100%; background:none; border:0; border-top:1px solid #1E1E24; color:#4FC3F7; font-size:12px; padding:10px 2px 6px; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+.qtrades-toggle:active,.qcurve-toggle:active{opacity:.65;}
+.qtrades-chevron{display:inline-block; transition:transform .26s ease;}
+.qtrades-more.open .qtrades-chevron,.qcurve-more.open .qtrades-chevron{transform:rotate(180deg);}
+.qtrades-more .more-close,.qcurve-more .more-close{display:none;}
+.qtrades-more.open .more-open,.qcurve-more.open .more-open{display:none;}
+.qtrades-more.open .more-close,.qcurve-more.open .more-close{display:inline;}
+.qcurve-more{margin-top:2px;}
+.qtrades-extra{display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .28s cubic-bezier(.22,1,.36,1), opacity .2s ease;}
+.qtrades-more.open .qtrades-extra{grid-template-rows:1fr; opacity:1;}
+.qtrades-extra-inner{overflow:hidden; min-height:0;}
+@media (prefers-reduced-motion: reduce){
+  .qtrades-extra,.qtrades-chevron{transition:none;}
+}
+.qkv{display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11px; color:#8C8C93;}
+.qkv b{color:#E6E6EC; font-weight:650;}
+@media (max-width:420px){ .qmetrics{grid-template-columns:repeat(2,minmax(0,1fr));} }

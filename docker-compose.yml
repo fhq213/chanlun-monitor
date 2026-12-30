@@ -1,0 +1,200 @@
+# 缠论背驰监测 —— 容器编排
+# 三进程拓扑，与本地真实拓扑（launcher.py / process_ctl.py）一致：
+#   - panel   ：Streamlit 可视化面板，容器内 8512，发布到宿主 ${PANEL_BIND:-127.0.0.1}:8512
+#   - chartapi：FastAPI 图表/实时服务（python scripts/run_chartapi.py），容器内 8765，
+#               发布到宿主 ${CHARTAPI_BIND:-127.0.0.1}:8765
+#   - monitor ：看门狗（python proc_watchdog.py），由它监督并自动重启实时监控进程
+#               （python main.py 作为其子进程）；监控进程写 monitor.db。
+# 三个服务共用同一份代码镜像与具名卷 appdata（挂到 /app/data）：
+# 面板与图表服务只读库、监控进程只写库。
+# monitor 容器若整体退出，docker 的 restart: unless-stopped 会重新拉起看门狗，
+# 看门狗再拉起监控——形成双层自愈。
+#
+# C2/S_h/E4/E8（2026-09-11）安全与默认值修正（历史留痕）：
+#   - 端口映射默认绑 127.0.0.1（仅本机可达），远程访问需显式改 PANEL_BIND 并配反向代理
+#   - MARKET_TYPE 默认 spot、SYMBOL 默认 BTCUSDT（与 .env.example 对齐，修 E8）
+#   - 删除已废弃的 AREA_DECAY_RATIO，改传 DIV_AREA_RATIO（修 E4）
+#   - panel 服务增加 healthcheck（呼应 Dockerfile HEALTHCHECK）
+#
+# 部署审查落实（2026-09-28，逐条证据见 docs/审查报告_2026-09-28/09-部署修复落实记录.md）：
+#   P0-04 容器内绑定 0.0.0.0（Dockerfile 的 PANEL_HOST 默认值同步改为 0.0.0.0）。
+#         此前「容器内绑回环 + 把 8512 发布到宿主」= 宿主必然 Connection refused，
+#         而容器内 healthcheck 查 127.0.0.1 反而报 healthy（假绿，掩盖故障）。
+#         宿主侧暴露面继续由 PANEL_BIND 默认 127.0.0.1 守住（安全约定不变）。
+#   P1-02 环境变量：新增 env_file 注入宿主 .env 的全部键（生产口径），并在下方用
+#         YAML 锚点显式列出关键键（三服务共用，避免再次出现"有的服务少几个键"）。
+#         此前只传 20 个键 ⇒ 容器取代码默认值（SYS_SEGMENT_ENABLED 默认 False、
+#         SEG_MODE 默认 feature_seq…）＝**段体系在容器里被整体关掉**。
+#   P1-03 补 chartapi 服务（此前 compose 只有 panel + monitor，容器里面板静默降级 Plotly）。
+#   P1-08 三个服务统一加 logging 上限（json-file 默认无上限）；monitor 与 chartapi 各自
+#         覆盖 healthcheck（镜像自带探针是**面板专用**的，否则监控容器会恒报 unhealthy）。
+#
+# 使用：
+#   1) 复制 .env.example 为 .env 并填好 TELEGRAM_BOT_TOKEN / HTTP_PROXY 等
+#   2) docker compose up -d --build
+#   3) 浏览器打开 http://127.0.0.1:8512（本机）；图表服务可单独访问 http://127.0.0.1:8765
+#
+# ⚠️ 远程访问安全（C2）：
+#   Streamlit 无内置鉴权，面板可改 Bot Token / 启停监控进程。
+#   如需远程访问，请通过反向代理（Caddy/Nginx）+ Basic Auth 或 SSH 隧道，
+#   **不要**直接把 0.0.0.0 暴露到公网。示例：
+#     PANEL_BIND=0.0.0.0 docker compose up -d  # 仅监听所有网卡，仍需反代
+#   Caddy 反代示例见 README.md「远程访问安全」章节。
+#
+# 环境变量可用同级 .env 注入（docker compose 自动读取），也可在下方显式填。
+# ⚠️ 本文件**不含任何真实密钥**：敏感项一律 `${VAR}` 占位，值只来自宿主 .env。
+
+# ---------------------------------------------------------------------------
+# 共用环境变量（YAML 锚点 &app-env）：panel / chartapi / monitor 三份完全一致。
+# 默认值取**生产口径**（与当前宿主 .env 一致，而非 config.py 的宽松默认值）——
+# 这样即使 .env 缺某个键，容器也不会退回"段体系关闭"这类与生产不符的行为；
+# 键存在时一律以宿主 .env / 显式 environment 为准。
+# ---------------------------------------------------------------------------
+x-app-env: &app-env
+  # —— 系统口径（审查 P1-01：段体系开关/分支必须显式传入）——
+  DEFAULT_SYSTEM: ${DEFAULT_SYSTEM:-segment}
+  SYS_CHANLUN_ENABLED: ${SYS_CHANLUN_ENABLED:-1}
+  SYS_SEGMENT_ENABLED: ${SYS_SEGMENT_ENABLED:-1}
+  BI_ENGINE: ${BI_ENGINE:-refined}
+  SEG_MODE: ${SEG_MODE:-race}
+  SEG_BP_TRIGGER: ${SEG_BP_TRIGGER:-segment_formed}
+  SEG_ENDPOINT_MODE: ${SEG_ENDPOINT_MODE:-tail}
+  SEG_TAIL_MIN_LEN: ${SEG_TAIL_MIN_LEN:-5}
+  # —— 图表后端（审查 P1-03）——
+  # CHART_BACKEND=lightweight 时面板内嵌 chartapi 前端；CHARTAPI_URL 必须是
+  # **浏览器侧**可达的地址（见文末「已知残留」第 2 条：容器内自检用的是同一个键）。
+  CHART_BACKEND: ${CHART_BACKEND:-lightweight}
+  CHARTAPI_URL: "${CHARTAPI_URL:-http://127.0.0.1:${CHARTAPI_PORT:-8765}}"
+  # —— 行情与监控范围 ——
+  MARKET_TYPE: ${MARKET_TYPE:-spot}
+  SYMBOL: ${SYMBOL:-BTCUSDT}
+  INTERVAL: ${INTERVAL:-15m}
+  HISTORY_LIMIT: ${HISTORY_LIMIT:-500}
+  MAX_MONITOR_SYMBOLS: ${MAX_MONITOR_SYMBOLS:-10}
+  # —— 背驰灵敏度（E4：AREA_DECAY_RATIO 已废弃，改用 DIV_AREA_RATIO）——
+  DIV_AREA_RATIO: ${DIV_AREA_RATIO:-1.0}
+  TREND_MIN_ZS_COUNT: ${TREND_MIN_ZS_COUNT:-2}
+  MACD_FAST: ${MACD_FAST:-12}
+  MACD_SLOW: ${MACD_SLOW:-26}
+  MACD_SIGNAL: ${MACD_SIGNAL:-9}
+  # —— 网络与代理（合约/现货走 fapi/fstream 国内不可直连，Telegram 也需代理）——
+  # 注意：代理地址若写 127.0.0.1 指的是**容器自身**；容器内连宿主代理请用
+  # host.docker.internal（Docker Desktop）。
+  HTTP_PROXY: "${HTTP_PROXY:-}"
+  HTTPS_PROXY: "${HTTPS_PROXY:-${HTTP_PROXY:-}}"
+  WS_SKIP_TLS_VERIFY: ${WS_SKIP_TLS_VERIFY:-0}
+  # —— 推送（留空即不推送，安全降级；真实值只来自宿主 .env，不落盘到本文件）——
+  TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+  TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+  # —— 时区，影响日志与展示时间 ——
+  TZ: ${TZ:-Asia/Shanghai}
+
+# 日志驱动上限（审查 P1-08②）：json-file 默认**无上限**，长期运行会吃满磁盘。
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  panel:
+    build:
+      context: .
+      args:
+        INSTALL_PANEL: "1"
+        # 容器内监听地址（P0-04）：必须 0.0.0.0，否则宿主连不上（见文件头）。
+        PANEL_HOST: ${PANEL_HOST:-0.0.0.0}
+    image: chanlun-monitor:latest
+    container_name: chanlun-panel
+    ports:
+      # C2：默认只绑宿主回环，远程访问需显式改 PANEL_BIND=0.0.0.0 并配反向代理
+      - "${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-8512}:8512"
+    # 生产口径（审查 P1-02）：宿主 .env 的全部键都进容器；
+    # 下面 environment 里的键优先级更高（compose 规则：environment > env_file）。
+    env_file:
+      - .env
+    environment:
+      <<: *app-env
+      # 与 build args 同源（P0-04）：命令行 --server.address 优先级最高，
+      # STREAMLIT_SERVER_ADDRESS 是 Streamlit 原生环境变量，两者都压过
+      # 项目 .streamlit/config.toml 里的回环默认（已读 streamlit 1.63 源码确认）。
+      CHANLUN_PANEL_HOST: ${PANEL_HOST:-0.0.0.0}
+      STREAMLIT_SERVER_ADDRESS: ${PANEL_HOST:-0.0.0.0}
+    volumes:
+      - appdata:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    logging: *default-logging
+    # S_h + P0-04：与 Dockerfile HEALTHCHECK **同款**（改一处必须同步另一处）。
+    # 第一段断言监听地址是 0.0.0.0:8512（/proc/net/tcp 里 8512=0x2140，通配为 00000000），
+    # 第二段才真正请求健康端点；显式绕过 HTTP_PROXY（宿主代理注入容器后，
+    # urllib 在 Linux 上不会自动对 127.0.0.1 免代理 → 否则假 unhealthy）。
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; assert any('00000000:2140' in l for l in open('/proc/net/tcp')), 'panel is not listening on 0.0.0.0:8512'; urllib.request.build_opener(urllib.request.ProxyHandler({})).open('http://127.0.0.1:8512/_stcore/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  chartapi:
+    # 同一份镜像：uvicorn 只出现在 requirements-panel.lock（core.lock 没有），
+    # 所以图表服务必须复用 INSTALL_PANEL=1 的面板镜像。
+    image: chanlun-monitor:latest
+    container_name: chanlun-chartapi
+    # 与本地拓扑一致；脚本从环境变量读 CHARTAPI_HOST/CHARTAPI_PORT
+    # （scripts/run_chartapi.py:22-23）→ 容器内必须 0.0.0.0。
+    command: ["python", "scripts/run_chartapi.py"]
+    ports:
+      - "${CHARTAPI_BIND:-127.0.0.1}:${CHARTAPI_PORT:-8765}:8765"
+    env_file:
+      - .env
+    environment:
+      <<: *app-env
+      # 容器内固定绑 0.0.0.0 + 固定容器侧端口 8765（宿主侧端口由上面 ports 决定；
+      # 改了宿主端口请让 CHARTAPI_URL 跟着变，锚点里已做嵌套兜底）。
+      CHARTAPI_HOST: 0.0.0.0
+      CHARTAPI_PORT: "8765"
+    volumes:
+      - appdata:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    logging: *default-logging
+    # 镜像自带探针是面板专用的（查 8512）→ 这里必须覆盖，否则恒报 unhealthy。
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.build_opener(urllib.request.ProxyHandler({})).open('http://127.0.0.1:8765/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  monitor:
+    image: chanlun-monitor:latest
+    container_name: chanlun-monitor
+    # 看门狗作为常驻 supervisor：失联自动重启监控进程并推送告警
+    command: ["python", "proc_watchdog.py"]
+    env_file:
+      - .env
+    environment:
+      <<: *app-env
+      # 看门狗可选 Webhook 告警（留空则不发）
+      WATCHDOG_WEBHOOK_URL: "${WATCHDOG_WEBHOOK_URL:-}"
+      WATCHDOG_WEBHOOK_TYPE: ${WATCHDOG_WEBHOOK_TYPE:-generic}
+    volumes:
+      - appdata:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    logging: *default-logging
+    # 覆盖镜像自带的面板探针（P1-08①：此前 monitor 容器要么没有健康信号、
+    # 要么继承面板探针而**恒报 unhealthy**）。
+    # 判据：/proc 里存在命令行含整参数 `main.py` 的进程——process_ctl.launch_monitor
+    # 用 argv=[python, "main.py"] 启动，看门狗负责把它拉起来。
+    # 按**整参数**匹配（不是子串），避免匹配到探针自身。
+    healthcheck:
+      test: ["CMD", "python", "-c", "import psutil,sys; sys.exit(0 if any('main.py' in (p.info['cmdline'] or []) for p in psutil.process_iter(['cmdline'])) else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  appdata:

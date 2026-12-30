@@ -1,0 +1,92 @@
+# ===== 环境与密钥 =====
+.env
+.env.*
+!.env.example
+
+# ===== 虚拟环境 =====
+# .venv_onG_bak/：2026-09-16 把 venv 实体搬去 SSD 时留在原地的回滚备份（931 MiB），
+# 绝不能进 git（审计 S0-2）。
+.venv/
+.venv_onG_bak/
+venv/
+env/
+
+# ===== Python 产物 =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+# 审计 S0-2（2026-09-16）：补漏 —— 备份文件与 docx 构建中间产物
+.docx-build/
+*.bak
+*.bak-*
+
+# ===== 运行时产物（数据库 / 日志 / TV 生成的图表页）=====
+# 原 P2-7：这些目录原本没被忽略，一旦 git init 就会把 SQLite 库与日志提交进去
+data/
+logs/
+*.log
+*.log.*
+# 审计 S2-4：子进程 stdout 日志现在会轮转出 *.log.1 / *.log.2
+# 2026-09-26：面板专用轻窗口的独立 profile（Chromium 用户数据，含缓存）与 pid 文件
+runtime/
+
+# ===== 探针 / 审计 / 临时工作区（部署审查 P1-04/P3-01，2026-09-28 补漏）=====
+# 实测漏网的两类：
+#   cdp-probe-*/  —— 浏览器探针（CDP）遗留的 Chromium 用户数据目录（含 Cookie/History，
+#                    单个几十~上百 MB；审查时三个 cdp-probe-* 合计 208.8 MB，正是构建
+#                    上下文被撑到 310.9 MB 的主因，同时也最容易被 `git add -A` 误入库）
+#   _arch_audit/ _ui_probe_tmp/ _scratch*/ _probe_write/ —— 审查/探针/临时脚本工作区
+#                    （均为可再生的临时产物；_scratch*/ 同时覆盖 _scratch/ 与
+#                     _scratch_lock_probes/ 两种命名）
+cdp-probe*/
+_arch_audit/
+_ui_probe_tmp/
+_scratch*/
+_probe_write/
+
+# ===== OUT/（渲染/探针产物）=====
+# demo_*.html（图表渲染）、demo_grid/（批量示意）属可再生的查看产物，
+# 与 data/ logs/ 同类，不入库；OUT/ 下历史入库的探针 json/html 保持不变。
+OUT/demo_*.html
+OUT/demo_grid/
+OUT/zone_overlap_demo.html
+# 2026-09-29 补漏：OUT/ 下大量构建/探针/回放产物（png/csv/json/junit.xml 等，约 50MB）
+# 未被上方规则覆盖，git add -A 会误带入仓库。统一忽略整个 OUT/（已跟踪的历史探针文件不受影响）。
+OUT/
+
+# ===== 测试产物 =====
+# test_results/ 存放 pytest --junitxml 的汇总 xml，每次跑测都会重生成，
+# 与 OUT/ 同类（可再生产物），不入库。
+test_results/
+
+# ===== 遗留目录（已删除，仅防旧备份误提交）=====
+# 第三方图表库 charting library/（约 22MB）随 TradingView 于 2026-09-09 一并移除。
+charting library/
+
+# ===== 编辑器 / 系统 =====
+.DS_Store
+__MACOSX/
+Thumbs.db
+.idea/
+.vscode/
+.agents/
+.workbuddy/
+
+# ===== 手机 UI 设计稿截图（可由 preview.html 重新生成，不入库）=====
+mobile/ui/shots/
+
+# 2026-11-12 验收整改：构建产物/签名文件不入库
+mobile/dshgo/android/*.apk
+mobile/dshgo/android/build/
+*.keystore
+*.jks
+
+# 2026-12-14：jsdom 已跟踪误入（1233 文件/20M），从索引移除后忽略
+node_modules/

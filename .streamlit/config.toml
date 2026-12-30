@@ -1,0 +1,51 @@
+# 面板深色主题（UI 设计规范 2026-09-21，对应 Ardot 设计稿「缠论监测系统 UI 设计规范」）。
+# Streamlit 从「运行目录/.streamlit/config.toml」读取主题；面板恒以项目根为 cwd
+# （process_ctl.launch_panel 与手工 streamlit run 均如此），故放在这里即全局生效。
+#
+# 取值（与 theme.py DESIGN_TOKENS 同源）：
+#   primaryColor           靛紫 #7C5CFF —— 按钮/选中态/Tab 下划线等交互主色
+#   backgroundColor        近黑 #121212 —— 页面背景（深色沉浸）
+#   secondaryBackgroundColor 深面 #181818 —— 侧栏/输入控件/代码块底
+#   textColor              白 #FFFFFF —— 主文字
+# 金融语境下品牌主色弃用绿色系（与「跌绿」语义冲突），改靛紫 + 靛紫→青蓝渐变。
+[theme]
+base = "dark"
+primaryColor = "#7C5CFF"
+backgroundColor = "#121212"
+secondaryBackgroundColor = "#181818"
+textColor = "#FFFFFF"
+
+# ---------------------------------------------------------------------------
+# 网络安全默认（2026-09-18 全栈审查 P0-2）
+#
+# Streamlit **没有内置鉴权**，而面板可改写 Telegram 凭据（⚙ 设置）并启停监控进程
+# （🖥 运维）。若不显式指定 address，Streamlit 会监听**全部网卡** —— 局域网/端口映射
+# 后任何人都能改你的 Bot Token 或停掉监控。
+#
+# 此前只有 process_ctl.launch_panel（程序化启动）默认回环并打告警，而 README 里的
+# `streamlit run web.py` 走的是 Streamlit 默认（全部网卡），等于绕过了那层保护。
+# 写在配置文件里则**两种启动方式都生效**。
+#
+# 需要远程访问时，请显式覆盖：--server.address 0.0.0.0，并务必前置反向代理认证 /
+# SSH 隧道 / 防火墙白名单（切勿直接裸奔）。
+#
+# 容器（docker-compose）内的覆盖方式（2026-09-28 部署审查 P0-04）：
+#   容器里必须绑 0.0.0.0，否则宿主端口映射（Docker 转发到容器 eth0）连不上。该覆盖
+#   由 Dockerfile 完成——`ARG PANEL_HOST=0.0.0.0` 同时导出 STREAMLIT_SERVER_ADDRESS
+#   与 CMD 的 `--server.address`。Streamlit 取值优先级（1.63.0 config.py:3007-3013）：
+#     默认值 < 全局 config.toml < 本项目 config.toml < 环境变量 STREAMLIT_* < 命令行
+#   ⇒ 下面这个回环值**只在本地手工启动时生效**，容器内会被上面两者压过。
+#   ⚠️ 不要为了容器把这里的 127.0.0.1 改成 0.0.0.0：那会让本机手工 `streamlit run web.py`
+#      也监听全部网卡，而面板无鉴权且能改凭据/启停进程（回环绑定是当前唯一防线）。
+[server]
+address = "127.0.0.1"
+# 关闭 CORS 可避免其它站点的脚本读取面板数据；XSRF 保持开启防跨站请求伪造。
+enableCORS = false
+enableXsrfProtection = true
+# headless=true：Streamlit **不自行唤起任何浏览器**（2026-09-26 改造）。
+# 原先 false 会调用系统默认浏览器（带扩展/同步/历史/后台联网，冷启动数秒、
+# 常驻数百 MB，且每次启动多一个标签页）。现在窗口由 `panel_window.py` 负责：
+# 拉起一个专用应用模式窗口（--app=，独立 profile + 全套瘦身参数），
+# 单实例复用、拉不起来只提示地址，**绝不退回默认浏览器**。
+# 这样无论 `streamlit run web.py` 还是 process_ctl.launch_panel，都不会碰浏览器。
+headless = true

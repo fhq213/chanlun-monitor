@@ -1,0 +1,126 @@
+[project]
+name = "chanlun-monitor"
+version = "1.11.85"
+description = "缠论背驰段实时监测工具（币安行情 + CZSC + Telegram 推送 + Streamlit 面板）"
+requires-python = ">=3.10"
+# I6（2026-09-11）：核心依赖（监控进程）。plotly/streamlit 已移到 [project.optional-dependencies].panel，
+# 避免监控进程镜像白装数百 MB 面板依赖。真相源为 requirements-core.in，
+# 用 pip-compile 生成 requirements-core.lock 后以此为准。
+dependencies = [
+    "czsc==1.0.1",
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "requests>=2.31",
+    "websocket-client>=1.6",
+    "python-telegram-bot>=20.0",
+    "python-dotenv>=1.0",
+    "psutil>=5.9",
+]
+
+# 依赖锁定策略（I6，2026-09-11 更新）：
+# - czsc 锁死 ==1.0.1（Rust 重写版，Mark 等内部实现若变更会静默破坏 fractals() 等逻辑）；
+# - 人类维护 requirements-{core,panel,dev}.in（顶层依赖）；
+# - 机器生成 requirements-{core,panel,dev}.lock（含传递依赖的完整闭包）：
+#     pip install pip-tools
+#     pip-compile requirements-core.in  -o requirements-core.lock
+#     pip-compile requirements-panel.in -o requirements-panel.lock
+#     pip-compile requirements-dev.in   -o requirements-dev.lock
+# - CI 与 Docker 用 .lock 安装，保证可复现；本地开发用 .in 即可。
+# - 本文件 [project.dependencies] 与 requirements-core.in 保持一致（构建/打包真相源）。
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pytest-cov>=4.1", "coverage>=7.0", "ruff>=0.5", "mypy>=1.8", "pip-tools>=7.0",
+       "hypothesis>=6.0", "pytest-benchmark>=4.0"]
+# P2-5：可视化面板依赖拆成可选组，监控进程镜像可只装核心依赖
+panel = ["plotly>=5.15", "streamlit>=1.30"]
+# 档2（2026-09-25）：图表改造的独立数据服务（chartapi）依赖；面板/监控镜像不受影响
+chartapi = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]
+# 2026-11-14：研究/回测工具（不影响监控运行；按需安装）
+# DuckDB：Parquet/SQLite 多品种多周期研究；QuantStats：收益 tearsheet；
+# Optuna：参数搜索；CCXT：多交易所历史行情研究。
+research = ["duckdb>=1.0", "quantstats>=0.0.62", "optuna>=3.6", "ccxt>=4.0"]
+# 观测/配置辅助：非核心运行时，按需装进开发环境
+quality = ["structlog>=24.0", "prometheus-client>=0.20", "pydantic-settings>=2.0"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+# web.py / main.py 依赖「先 setup_logging 再 import」的副作用顺序，E402 在入口文件里放行
+exclude = [".venv", "data", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
+ignore = [
+    "E501",   # 行宽由 formatter 管，且中文注释容易超长
+    "E402",   # 入口文件需要先初始化日志再导入业务模块
+    "B008",
+    "C408",   # dict() 与 {} 纯风格之争，18 处改动无实质收益
+    "UP031",  # 日志/错误消息用 %-style 惰性格式化是**有意**的（f-string 会提前求值）
+]
+
+[tool.ruff.lint.per-file-ignores]
+"verify.py" = ["E402"]
+"main.py" = ["E402"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+    "network: 需要访问币安行情接口",
+]
+# ⚠️ 不要给 pytest 指定 %TEMP% 之外的 --basetemp（审计 S0-4 结论，2026-09-16）
+# 本项目跑在 WorkBuddy 沙箱里时，`PYTHONPATH` 会加载一个 sitecustomize 垫片，
+# 把 pathlib.Path.unlink / os.remove / shutil.rmtree 全部改道到回收站，并**按轮次
+# 计数、超过 50 个文件即拒绝**（CODEBUDDY_SAFE_DELETE_BULK_THRESHOLD）。
+# 该守卫的唯一豁免是「路径位于 OS 临时目录之下」——判定用 os.path.realpath，
+# 所以 junction 也骗不过去。
+# 后果实测：曾把 --basetemp 指到 G:\tmp 想省 C 盘空间，结果 pytest 清理 tmp_path
+# 时撞上守卫 → 467 项里 443 项报 SystemExit/AssertionError（failures=0，全是假错），
+# 等于整个套件失效。
+# 结论：**保持默认**（%TEMP%\pytest-of-<user>）。C 盘曾出现的 167 MiB 临时堆积，
+# 真正原因是「被强杀的 pytest 留下 garbage-* 目录」，不是正常运行产生的；
+# 需要清理时删那些 garbage-* 即可，不要动 basetemp 位置。
+
+# ---------------------------------------------------------------- mypy
+# I7（2026-09-11）：纳入 CI（continue-on-error，逐步收紧）。
+# python_version 3.10→3.12：numpy 自带 .pyi 用了 3.12+ 的 type 语句语法，
+# 3.10 下 mypy 解析 numpy stub 直接报错中断；venv 与 Dockerfile 均为 3.13。
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = false
+# 渐进式采用：代码库此前无类型注解基线，先宽松（不强制未注解函数/返回值），
+# 后续按模块逐步收紧（disallow_untyped_defs 等）。
+check_untyped_defs = false
+disallow_untyped_defs = false
+no_implicit_optional = true
+exclude = ["build/", "\\.venv/", "tests/fixtures/"]
+
+# ---------------------------------------------------------------- coverage
+# 2026-11-13 校准（工程二轮验收）：历史注释里的「66.86% / 门禁 60%」是 2026-09 全量
+# 704 项套件的口径；当前仓库实际只有 tests/ 下 104 项离线单测（main/data_feed/
+# storage/chanlun_engine 等运行代码基本无测试），实测基线 **17.6%**。
+# 门禁按**真实基线**设 17%（留 ~0.6pp 缓冲，不虚高）：
+#   - 新增测试提升覆盖率后应同步上调 fail_under（基线 +0.5~1pp 为宜）；
+#   - 覆盖率命令：.venv/bin/python -m pytest --cov=. --cov-report=term-missing
+#   - 本地门禁：bash scripts/ci.sh（pytest + ruff + coverage + 配置校验）
+# 注：CI 若在 ubuntu 上跑，OS 分支（proc_watchdog 的 Windows 实现等）覆盖率与本地
+# Windows 有小幅差异 —— 保留缓冲，不要因为平台差异就加回 continue-on-error。
+[tool.coverage.run]
+source = ["."]
+omit = [
+    "tests/*", "scripts/*", "verify.py", ".venv/*",
+    "*/__pycache__/*", "setup.py",
+]
+
+[tool.coverage.report]
+fail_under = 17
+precision = 1
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+]

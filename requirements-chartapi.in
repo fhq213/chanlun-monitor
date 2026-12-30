@@ -1,0 +1,35 @@
+# chartapi 依赖（独立图表数据服务：FastAPI + uvicorn）——人类维护的顶层依赖清单
+#
+# 2026-10-02（F-5）：生成器**统一为 `uv pip compile`**，且已并入
+#   `scripts/gen_locks.sh`（此前它是唯一不在脚本里的"孤儿锁"）。
+#   用法：bash scripts/gen_locks.sh   （四份锁一个入口、一个生成器）
+#   ⚠️ 不要再手工 `pip-compile --no-index` 单独生成本文件 —— 解析策略不同会让
+#      它与其他三份锁在公共包上版本漂移。生成后跑
+#      `python scripts/check_locks.py --strict` 确认零冲突（CI 已接）。
+#
+# 2026-09-28 新增（全栈审查 06/09 落实）：
+#   此前 `fastapi` 只声明在 pyproject.toml 的 [project.optional-dependencies].chartapi，
+#   **三份 lock 里都没有** ⇒ 两处会静默坏掉：
+#     ① docker-compose 的 chartapi 服务用镜像里的 requirements-panel.lock 启动 →
+#        ModuleNotFoundError → CrashLoop；
+#     ② CI 只装 requirements-dev.lock → `import chartapi.app`（其内部 import fastapi）
+#        在收集阶段就 ERROR（CI 从未真正跑过，所以一直没人发现）。
+#   （uvicorn/starlette 在 panel.lock 里有，fastapi 与其 pydantic 闭包没有。）
+#
+# 组成方式（**每个环境一个真相源，显式组合**，不做锁文件互相复制）：
+#   · 本文件 = chartapi 环境（含 core 闭包）；
+#   · requirements-panel.lock / -dev.lock **有意不重复**本闭包；
+#   · 需要跑 chartapi 的场合显式多装一次本锁：
+#       - Dockerfile：INSTALL_PANEL=1 时 `pip install -r requirements-panel.lock -r requirements-chartapi.lock`
+#       - CI：`pip install -r requirements-dev.lock -r requirements-chartapi.lock`
+#       - 本地：见 README「快速开始」第 2 步
+#   · 与 pyproject.toml 的 [project.optional-dependencies].chartapi 保持同一语义。
+#
+# ⚠️ 生成后需人工核对：pip-compile 在 local cache 下可能解析出比已安装更新的版本，
+#    会与 panel/dev 锁冲突（本项目最忌讳"两份真相"）。核对脚本见
+#    _scratch/check_chartapi_lock.py（判据：每个 pin == 已安装版本 == 其他锁版本）。
+
+-r requirements-core.in
+
+fastapi>=0.110
+uvicorn[standard]>=0.29

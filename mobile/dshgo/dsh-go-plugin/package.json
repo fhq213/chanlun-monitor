@@ -1,0 +1,32 @@
+{
+  "name": "local-chanlun",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.4.0-0"
+  },
+  "dshGo": {
+    "v": 1,
+    "title": { "zh": "缠论监测", "en": "Chanlun" },
+    "icon": "chart",
+    "wants": [],
+    "contributes": {
+      "composer.actions": [
+        { "id": "open", "label": { "zh": "缠论", "en": "Chanlun" }, "icon": "chart" }
+      ],
+      "composer.strip": [
+        { "id": "status", "icon": "chart", "panel": "chanlun" }
+      ],
+      "panels": [
+        { "id": "chanlun", "title": "缠论监测", "icon": "chart", "placement": ["session.tab", "features"] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+# 核心依赖（监控进程）——人类维护的顶层依赖清单
+# 用 pip-compile 生成 requirements-core.lock：
+#   pip install pip-tools
+#   pip-compile requirements-core.in -o requirements-core.lock
+#
+# I6（2026-09-11）：拆分三处真相源为 .in（人类维护）+ .lock（机器生成）。
+# czsc 锁死 ==1.0.1：Rust 重写版内部实现变更会静默破坏 fractals() 等逻辑。
+
+czsc==1.0.1
+numpy>=1.24
+pandas>=2.0
+requests>=2.31
+websocket-client>=1.6
+python-telegram-bot>=20.0
+python-dotenv>=1.0
+psutil>=5.9
+# 加密备份脚本 `backup_encrypted.py`（2026-09-29 新增）打包 7z 用。
+# ⚠️ 只被该脚本使用，不属于监控主链路；若不需要加密备份可不装（脚本会给出提示）。
+py7zr>=1.0
+# 托盘常驻（2026-10-04 新增）：一键启动后控制器窗口自动关闭，改由 tray.py
+# 在系统托盘常驻，显示四进程健康状态并在崩溃时变色 + 气泡告警。
+# pystray 依赖 Pillow（已是 czsc 的间接依赖，不额外增加体积）。
+pystray>=0.19
+Pillow>=10.0

@@ -1,0 +1,78 @@
+# 缠论背驰监测 —— 构建上下文排除清单（Dockerfile: COPY . .）
+# 目标：镜像里只留"跑得起来的东西"（源码 + 依赖锁 + 前端静态资源），
+#       运行期产物（数据库/日志/浏览器 profile/渲染输出）一律不进上下文。
+# 实测数字与核对方法见 docs/审查报告_2026-09-28/09-部署修复落实记录.md。
+
+# 密钥与本地环境（绝不进镜像）
+.env
+.env.*
+!.env.example
+
+# 运行时产物（数据库 / 日志 / 锁文件 / 进程退出标记）
+data/
+logs/
+*.log
+*.log.*
+# ⚠️ 运行期锁文件是 data/monitor.lock（已在上面被 data/ 覆盖），但 `*.lock` 会
+#    **同时命中根级依赖锁** requirements-{core,panel,dev,chartapi}.lock，
+#    而 Dockerfile 用 `COPY requirements-*.lock ./` 安装依赖 —— 两者冲突 →
+#    lock 不进构建上下文 → COPY 报 file not found → 构建 100% 失败
+#    （2026-09-21 代码审查报告 P0，存活数周无人发现）。
+#    Docker 的 .dockerignore 按「相对上下文根的完整路径」匹配，故必须为依赖锁补例外。
+#    ★ 2026-09-28 部署审查：改本文件后已重新逐行核对例外仍然生效。
+#    ★ 2026-09-28 chartapi 锁补齐：新增 requirements-chartapi.lock（fastapi 闭包），
+#      它必须一起进上下文，否则容器里的 chartapi 服务装不到 fastapi（CrashLoop）。
+*.lock
+!requirements-core.lock
+!requirements-panel.lock
+!requirements-dev.lock
+!requirements-chartapi.lock
+*.stop
+
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+# .venv*/ 覆盖 .venv、.venv_onG_bak 等一切 venv 变体（931 MiB 级别的教训见下）
+.venv/
+.venv*/
+.venv_onG_bak/
+venv/
+env/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# 备份 / 构建产物 / 覆盖率（审计 S0-2，2026-09-16）
+# ⚠️ 曾漏排 .venv_onG_bak/（见上方"虚拟环境"节）：Dockerfile 是 `COPY . .`，
+#    931 MiB 的 venv 备份会被打进构建上下文与镜像层，而 Docker 数据默认位于
+#    系统盘（C:）→ 直接吃满 C 盘。补上后构建上下文 933 MiB → 1.7 MiB。
+*.bak
+*.bak-*
+.docx-build/
+.coverage
+htmlcov/
+
+# 渲染 / 探针 / 审计产物（部署审查 P1-04，2026-09-28）
+#   旧版本只排除了 logs/ data/ 与 __pycache__，以下目录**全部漏排**，实测把构建
+#   上下文撑到 310.9 MB / 2217 文件（文档却仍写"1.7 MiB"）：
+#     runtime/      52.2 MB  面板轻窗口的 Chromium profile（含 Cookie/History，且会持续增长）
+#     OUT/          44.3 MB  图表渲染与探针产物（可再生产物，需要留存的样例请放 docs/assets/）
+#     cdp-probe-*/ 208.8 MB  浏览器探针（CDP）遗留的 Chromium 用户数据目录，纯垃圾
+#   下面这些是同类可再生的临时工作区（本仓库现存 _scratch/、_probe_write/；
+#   _arch_audit/、_ui_probe_tmp/、_scratch_lock_probes/ 出现在上级工作区，一并防漏）。
+runtime/
+OUT/
+cdp-probe*/
+_arch_audit/
+_ui_probe_tmp/
+_scratch*/
+_probe_write/
+
+# 文档 / 工作区元数据（可选，按需保留）
+.agents/
+.workbuddy/
+.git/
+*.md

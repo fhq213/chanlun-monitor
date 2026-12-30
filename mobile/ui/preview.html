@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缠论监测 · 手机端 UI 设计稿</title>
+<style>
+  :root{
+    --bg:#0A0A0B; --screen:#121212; --surface:#181818; --surface2:#1F1F1F;
+    --elev:#252525; --border:#2E2E2E; --border2:#3A3A3A;
+    --pri:#7C5CFF; --pri2:#9B82FF; --accent:#4CC3FF;
+    --up:#F6465D; --down:#0ECB81; --flat:#B3B3B3;
+    --t1:#FFFFFF; --t2:#B3B3B3; --t3:#8C8C8C; --t4:#5A5A5A;
+    --buy1:#E0AC4B; --buy2:#62B8B6; --buy3:#A08BD8;
+    --sell1:#DB8A76; --sell2:#D48AAD; --sell3:#93A7D4;
+    --segbuy1:#7D9AD6; --segsell1:#D87AA2;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased;}
+  body{
+    background:#08080A;
+    background-image:radial-gradient(circle at 20% 0%, #16121F 0%, #08080A 55%);
+    font-family:-apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--t1); padding:44px 0 60px; display:flex; justify-content:center;
+  }
+  .stage{display:flex; gap:44px; align-items:flex-start; flex-wrap:nowrap;}
+  .cell{display:flex; flex-direction:column; gap:14px; align-items:center;}
+  .cell.hide{display:none;}
+  .cap{font-size:13px; letter-spacing:.06em; color:#6E6E78; font-weight:600;}
+  .cap b{color:#B4B4C2; font-weight:700;}
+
+  /* ============ 手机外壳 ============ */
+  .phone{
+    width:393px; height:852px; background:var(--screen); border-radius:34px;
+    position:relative; overflow:hidden; display:flex; flex-direction:column;
+    box-shadow:0 0 0 1px #232329, 0 0 0 8px #0D0D10, 0 24px 70px rgba(0,0,0,.75);
+  }
+  .notch{
+    position:absolute; top:0; left:0; right:0; height:34px; z-index:40;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 20px; font-size:12px; font-weight:650; color:#E8E8EE;
+    font-variant-numeric:tabular-nums; pointer-events:none;
+  }
+  .notch .dots{display:flex; gap:4px; align-items:center;}
+  .dot-ind{width:5px;height:5px;border-radius:50%;background:#E8E8EE;opacity:.9;}
+  .bar{
+    position:absolute; bottom:7px; left:50%; transform:translateX(-50%);
+    width:112px; height:4px; border-radius:3px; background:#3A3A42; z-index:40;
+  }
+  .body{flex:1; overflow:hidden; padding:44px 0 0; display:flex; flex-direction:column;}
+
+  /* ============ 通用组件 ============ */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:6px 18px 12px; flex-shrink:0;
+  }
+  .sym{display:flex; align-items:baseline; gap:8px;}
+  .sym .name{font-size:19px; font-weight:750; letter-spacing:-.01em;}
+  .sym .badge{
+    font-size:10.5px; font-weight:700; padding:2px 6px; border-radius:5px;
+    background:rgba(124,92,255,.16); color:#B9A5FF; letter-spacing:.03em;
+  }
+  .pillset{display:flex; gap:6px; background:var(--surface); border-radius:10px; padding:3px;}
+  .pill{
+    font-size:11.5px; font-weight:650; padding:4px 9px; border-radius:7px; color:var(--t3);
+  }
+  .pill.on{background:#2C2540; color:#C6B4FF;}
+
+  .scroll{flex:1; overflow:hidden; padding:0 16px 14px;}
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px;
+  }
+  .sect{font-size:11px; font-weight:700; letter-spacing:.09em; color:var(--t4); margin:16px 2px 8px;}
+
+  /* ============ 底部导航 ============ */
+  .nav{
+    flex-shrink:0; height:64px; display:flex; align-items:flex-start; padding-top:9px;
+    background:linear-gradient(to top, #0F0F11 60%, rgba(15,15,17,.94));
+    border-top:1px solid #1E1E22; backdrop-filter:blur(12px);
+  }
+  .nv{flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;}
+  .nv svg{width:21px;height:21px;stroke:#6B6B76;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .nv .lb{font-size:9.5px; color:#6B6B76; font-weight:600; letter-spacing:.02em;}
+  .nv.on svg{stroke:var(--pri2);}
+  .nv.on .lb{color:#B9A5FF;}
+
+  /* ============ ① 总览 ============ */
+  .live{
+    display:flex; align-items:center; gap:6px; font-size:10.5px; color:#78D9AE;
+    font-weight:650; letter-spacing:.02em;
+  }
+  .pulse{width:6px;height:6px;border-radius:50%;background:#0ECB81;box-shadow:0 0 0 3px rgba(14,203,129,.14);}
+  .pricebox{padding:2px 2px 0;}
+  .price{font-size:44px; font-weight:750; letter-spacing:-.03em; font-variant-numeric:tabular-nums; line-height:1.02; color:var(--up);}
+  .chg{display:flex; align-items:center; gap:8px; margin-top:7px; font-size:13px; font-weight:650;}
+  .chg .up{color:var(--up);}
+  .chg .sub{color:var(--t3); font-weight:500; font-size:11.5px; font-variant-numeric:tabular-nums;}
+
+  .spark{margin-top:12px; height:52px; position:relative;}
+  .spark svg{width:100%; height:100%; display:block;}
+
+  .kpis{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;}
+  .kpi{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 12px;}
+  .kpi .k{font-size:10px; color:var(--t3); font-weight:600; letter-spacing:.04em;}
+  .kpi .v{font-size:17px; font-weight:750; margin-top:3px; font-variant-numeric:tabular-nums;}
+  .kpi .v small{font-size:13px; font-weight:600; color:var(--t2);}
+
+  .sigcard{
+    border-radius:14px; padding:13px 14px; position:relative; overflow:hidden;
+    background:linear-gradient(135deg, rgba(224,172,75,.10), rgba(224,172,75,.03));
+    border:1px solid rgba(224,172,75,.28);
+  }
+  .sigcard::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--buy1);}
+  .sighd{display:flex; align-items:center; justify-content:space-between;}
+  .sigtag{display:flex; align-items:center; gap:7px;}
+  .sigtag .nm{font-size:15px; font-weight:750; color:var(--buy1);}
+  .sigtag .st{
+    font-size:9.5px; font-weight:700; padding:2px 6px; border-radius:4px;
+    background:rgba(224,172,75,.18); color:#EFC878; letter-spacing:.04em;
+  }
+  .sigpx{font-size:15px; font-weight:750; font-variant-numeric:tabular-nums;}
+  .sigrow{display:flex; gap:14px; margin-top:9px; font-size:11px; color:var(--t2);}
+  .sigrow .m{font-variant-numeric:tabular-nums;}
+  .sigrow .m b{color:#EFC878; font-weight:700;}
+  .sigbar{margin-top:10px; height:4px; border-radius:3px; background:#2A2A2E; overflow:hidden;}
+  .sigbar i{display:block; height:100%; width:59%; border-radius:3px; background:linear-gradient(90deg,#E0AC4B,#C98F2E);}
+  .sigfoot{display:flex; justify-content:space-between; margin-top:7px; font-size:10px; color:var(--t4); font-variant-numeric:tabular-nums;}
+
+  /* 多周期状态条 */
+  .tfrows{display:flex; flex-direction:column; gap:6px;}
+  .tfrow{
+    display:flex; align-items:center; gap:9px; padding:9px 12px;
+    background:var(--surface); border:1px solid var(--border); border-radius:11px;
+  }
+  .tfrow .tfn{font-size:11px; font-weight:750; width:26px; color:var(--t2); font-variant-numeric:tabular-nums;}
+  .tfrow .tfd{font-size:10px; color:var(--t3); flex:1;}
+  .tfrow .tfs{font-size:9.5px; font-weight:700; padding:2px 6px; border-radius:4px;}
+  .tfs.open{background:rgba(224,172,75,.16); color:#EFC878;}
+  .tfs.shut{background:rgba(120,120,132,.14); color:#8C8C96;}
+  .tfs.hot{background:rgba(246,70,93,.16); color:#FF8095;}
+
+  /* 最近信号（紧凑行） */
+  .minis{display:flex; flex-direction:column; gap:1px; background:var(--border); border-radius:12px; overflow:hidden; border:1px solid var(--border);}
+  .mini{
+    display:flex; align-items:center; gap:9px; padding:10px 13px; background:var(--surface);
+  }
+  .mini .dt{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+  .mini .nm{font-size:12px; font-weight:700; flex:1;}
+  .mini .tm{font-size:10px; color:var(--t4); font-variant-numeric:tabular-nums;}
+  .mini .pv{font-size:12px; font-weight:700; font-variant-numeric:tabular-nums;}
+
+  /* ============ ② 图表 ============ */
+  .chartwrap{flex:1; display:flex; flex-direction:column; padding:0 10px;}
+  .ohbar{display:flex; gap:10px; padding:4px 6px 8px; font-size:10.5px; color:var(--t3); font-variant-numeric:tabular-nums;}
+  .ohbar b{color:var(--t2); font-weight:650;}
+  .canvas{flex:1; position:relative; border-radius:12px; overflow:hidden; background:#0E0E10; border:1px solid #202024;}
+  .canvas svg{width:100%; height:100%; display:block;}
+  .legend{
+    display:flex; flex-wrap:wrap; gap:10px; padding:9px 6px 4px; font-size:9.5px; color:var(--t3);
+  }
+  .lg{display:flex; align-items:center; gap:4px;}
+  .lg i{width:7px;height:7px;border-radius:2px;display:block;}
+  .tf{display:flex; gap:5px; padding:8px 6px 0;}
+  .tf span{
+    flex:1; text-align:center; font-size:11px; font-weight:650; padding:7px 0;
+    border-radius:8px; background:var(--surface); color:var(--t3);
+  }
+  .tf span.on{background:#2C2540; color:#C6B4FF;}
+
+  /* ============ ③ 链路 ============ */
+  .strip{
+    display:flex; gap:6px; overflow:hidden; padding:2px 0 10px;
+  }
+  .combo{
+    flex-shrink:0; display:flex; align-items:center; gap:5px; padding:5px 9px;
+    border-radius:8px; background:var(--surface); border:1px solid var(--border); font-size:10px;
+    font-weight:650; color:var(--t2); font-variant-numeric:tabular-nums;
+  }
+  .combo i{width:5px;height:5px;border-radius:50%;background:#0ECB81;}
+  .combo.warn i{background:#F0A42B;}
+  .combo.idle{opacity:.45;}
+  .combo.idle i{background:#5A5A5A;}
+  .stream{
+    flex:1; background:#0C0C0E; border:1px solid #1E1E22; border-radius:12px;
+    padding:11px 11px 8px; overflow:hidden; font-family:"SF Mono",Consolas,"Cascadia Mono",monospace;
+    font-size:10.5px; line-height:1.72;
+    display:flex; flex-direction:column; justify-content:flex-end;
+  }
+  .ln{display:flex; gap:7px; white-space:nowrap;}
+  .ln .t{color:#4F4F58; flex-shrink:0; font-variant-numeric:tabular-nums;}
+  .ln .tag{flex-shrink:0; font-weight:700;}
+  .ln .msg{color:#A9A9B4; overflow:hidden; text-overflow:ellipsis;}
+  .c-dim{color:#4F4F58} .c-up{color:var(--up)} .c-dn{color:var(--down)}
+  .c-buy{color:var(--buy1)} .c-ok{color:#0ECB81} .c-warn{color:#F0A42B}
+  .c-pri{color:#B9A5FF} .c-acc{color:var(--accent)}
+  .ln.hl{background:rgba(124,92,255,.10); border-radius:4px; margin:0 -4px; padding:0 4px;}
+  .cursor{display:inline-block; width:6px; height:11px; background:#7C5CFF; vertical-align:-1px; animation:none;}
+  .streamfoot{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 11px 0; font-family:"SF Mono",Consolas,monospace; font-size:9.5px; color:#4F4F58;
+  }
+  .filterrow{display:flex; gap:6px; padding:0 0 10px;}
+  .fchip{
+    font-size:10.5px; font-weight:650; padding:5px 10px; border-radius:8px;
+    background:var(--surface); border:1px solid var(--border); color:var(--t3);
+  }
+  .fchip.on{background:#2C2540; color:#C6B4FF; border-color:#3B3355;}
+
+  /* ============ ④ 信号列表 ============ */
+  .scard{
+    background:var(--surface); border:1px solid var(--border); border-radius:13px;
+    padding:12px 13px; margin-bottom:8px; position:relative; overflow:hidden;
+  }
+  .scard::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px;}
+  .scard.b1::before{background:var(--buy1);} .scard.s1::before{background:var(--sell1);}
+  .scard.b2::before{background:var(--buy2);} .scard.s2::before{background:var(--sell2);}
+  .scard.dead{opacity:.45;}
+  .scard.dead::before{background:#4A4A52 !important;}
+  .sh{display:flex; align-items:center; justify-content:space-between;}
+  .sh .l{display:flex; align-items:center; gap:7px;}
+  .sh .tt{font-size:13.5px; font-weight:750;}
+  .sh .tf{} .sh .px{font-size:13.5px; font-weight:750; font-variant-numeric:tabular-nums;}
+  .meta{display:flex; justify-content:space-between; margin-top:6px; font-size:10px; color:var(--t3); font-variant-numeric:tabular-nums;}
+  .chip{
+    font-size:9px; font-weight:700; padding:2px 5px; border-radius:4px; letter-spacing:.03em;
+  }
+  .chip.ok{background:rgba(14,203,129,.16); color:#3EDDA5;}
+  .chip.pend{background:rgba(240,164,43,.16); color:#F0B75C;}
+  .chip.cancel{background:rgba(120,120,132,.18); color:#9A9AA6;}
+
+  /* ============ ⑤ 设置 ============ */
+  .row{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:13px 0; border-bottom:1px solid #1E1E22;
+  }
+  .row:last-child{border-bottom:none;}
+  .row .rl{display:flex; flex-direction:column; gap:3px;}
+  .row .rt{font-size:13.5px; font-weight:600;}
+  .row .rs{font-size:10.5px; color:var(--t3);}
+  .sw{width:42px; height:25px; border-radius:14px; background:#2E2E36; position:relative; flex-shrink:0;}
+  .sw i{
+    position:absolute; top:2.5px; left:2.5px; width:20px; height:20px; border-radius:50%;
+    background:#77777F; transition:none;
+  }
+  .sw.on{background:rgba(124,92,255,.85);}
+  .sw.on i{left:19px; background:#fff;}
+  .group{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:0 14px; margin-bottom:10px;}
+  .ghd{font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--t4); margin:16px 2px 8px;}
+
+  .note{
+    margin-top:16px; padding:11px 13px; border-radius:11px;
+    background:rgba(124,92,255,.08); border:1px solid rgba(124,92,255,.22);
+    font-size:10.5px; line-height:1.65; color:#B9B4CC;
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- ==================== ① 总览 ==================== -->
+  <div class="cell" data-i="0">
+    <div class="cap"><b>① 总览</b> · 打开即见</div>
+    <div class="phone">
+      <div class="notch"><span>21:08</span><div class="dots"><span class="dot-ind"></span><span class="dot-ind"></span><span class="dot-ind"></span></div></div>
+      <div class="body">
+
+        <div class="topbar">
+          <div class="sym"><span class="name">BTCUSDT</span><span class="badge">15m</span></div>
+          <div class="pillset"><span class="pill on">15m</span><span class="pill">1h</span><span class="pill">4h</span></div>
+        </div>
+
+        <div class="scroll">
+          <div class="pricebox">
+            <div class="price">84,168.0</div>
+            <div class="chg"><span class="up">▲ +2.31%</span><span class="sub">+1,902.4 · 24h</span></div>
+          </div>
+
+          <div class="spark">
+            <svg viewBox="0 0 340 52" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#F6465D" stop-opacity=".28"/>
+                  <stop offset="100%" stop-color="#F6465D" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M0,40 L14,36 L26,38 L38,31 L50,33 L62,26 L74,29 L88,22 L100,25 L112,19 L124,23 L138,16 L150,20 L162,14 L174,18 L188,12 L200,15 L212,20 L224,15 L236,18 L250,11 L262,14 L274,9 L286,13 L300,7 L312,10 L326,5 L340,8 L340,52 L0,52 Z" fill="url(#gp)"/>
+              <path d="M0,40 L14,36 L26,38 L38,31 L50,33 L62,26 L74,29 L88,22 L100,25 L112,19 L124,23 L138,16 L150,20 L162,14 L174,18 L188,12 L200,15 L212,20 L224,15 L236,18 L250,11 L262,14 L274,9 L286,13 L300,7 L312,10 L326,5 L340,8" fill="none" stroke="#F6465D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+              <circle cx="340" cy="8" r="2.6" fill="#F6465D"/>
+            </svg>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi"><div class="k">笔 / 中枢</div><div class="v">12 <small>/ 3</small></div></div>
+            <div class="kpi"><div class="k">累计信号</div><div class="v">47 <small>条</small></div></div>
+            <div class="kpi"><div class="k">最后 K 线</div><div class="v" style="font-size:14px">20:45</div></div>
+            <div class="kpi"><div class="k">监控进程</div><div class="v" style="font-size:14px;color:#3EDDA5">运行中</div></div>
+          </div>
+
+          <div class="sect">当前信号 · 1 条</div>
+          <div class="sigcard">
+            <div class="sighd">
+              <div class="sigtag"><span class="nm">段一买</span><span class="st">暂定</span></div>
+              <div class="sigpx">84,168.0</div>
+            </div>
+            <div class="sigrow">
+              <div class="m">离开段 <b>8.16</b></div>
+              <div class="m">进入段 13.91</div>
+              <div class="m">比值 <b>0.59</b></div>
+            </div>
+            <div class="sigbar"><i></i></div>
+            <div class="sigfoot"><span>20:45 UTC · 3 分钟前</span><span>阈值 0.75</span></div>
+          </div>
+
+          <div class="sect">多周期背驰窗</div>
+          <div class="tfrows">
+            <div class="tfrow">
+              <span class="tfn">15m</span>
+              <span class="tfd">比值 0.59 · 离开段 8.16 / 进入段 13.91</span>
+              <span class="tfs open">开</span>
+            </div>
+            <div class="tfrow">
+              <span class="tfn">1h</span>
+              <span class="tfd">比值 0.91 · 未达阈值</span>
+              <span class="tfs shut">关</span>
+            </div>
+            <div class="tfrow">
+              <span class="tfn">4h</span>
+              <span class="tfd">末段中枢前无同向确认段</span>
+              <span class="tfs shut">无枢</span>
+            </div>
+          </div>
+
+          <div class="sect">最近信号</div>
+          <div class="minis">
+            <div class="mini">
+              <span class="dt" style="background:#DB8A76"></span>
+              <span class="nm" style="color:#DB8A76">段一卖</span>
+              <span class="tm">20:45</span>
+              <span class="pv">84,168.0</span>
+            </div>
+            <div class="mini">
+              <span class="dt" style="background:#E0AC4B"></span>
+              <span class="nm" style="color:#E0AC4B">段一买</span>
+              <span class="tm">19:30</span>
+              <span class="pv">82,540.0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="nav">
+          <div class="nv on">
+            <svg viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 16 3-8h4"/></svg><span class="lb">总览</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-3"/></svg><span class="lb">图表</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">信号</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="12" r="1.6"/></svg><span class="lb">链路</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15H4.4a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.3-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11.5 4.6V4.4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.1"/></svg><span class="lb">设置</span>
+          </div>
+        </div>
+        <div class="bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ② 图表 ==================== -->
+  <div class="cell" data-i="1">
+    <div class="cap"><b>② 图表</b> · 横屏可用，纵向全屏</div>
+    <div class="phone">
+      <div class="notch"><span>21:08</span><div class="dots"><span class="dot-ind"></span><span class="dot-ind"></span><span class="dot-ind"></span></div></div>
+      <div class="body">
+        <div class="topbar">
+          <div class="sym"><span class="name">BTCUSDT</span><span class="badge">15m</span></div>
+          <div class="live"><span class="pulse"></span>实时 1.2s</div>
+        </div>
+
+        <div class="chartwrap">
+          <div class="ohbar">
+            <span>开 <b>83,502</b></span><span>高 <b>84,310</b></span>
+            <span>低 <b>83,410</b></span><span>收 <b style="color:#F6465D">84,168</b></span>
+          </div>
+
+          <div class="canvas" id="chartCanvas"></div>
+
+          <div class="legend">
+            <span class="lg"><i style="background:#7D9AD6"></i>段</span>
+            <span class="lg"><i style="background:#7C5CFF"></i>笔</span>
+            <span class="lg"><i style="background:rgba(124,92,255,.35);border:1px solid #7C5CFF"></i>中枢</span>
+            <span class="lg"><i style="background:#E0AC4B;border-radius:50%"></i>一买</span>
+            <span class="lg"><i style="background:#62B8B6;border-radius:50%"></i>二买</span>
+            <span class="lg"><i style="background:#DB8A76;border-radius:50%"></i>一卖</span>
+          </div>
+
+          <div class="tf">
+            <span>5m</span><span class="on">15m</span><span>1h</span><span>4h</span><span>1d</span>
+          </div>
+        </div>
+
+        <div class="nav">
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 16 3-8h4"/></svg><span class="lb">总览</span>
+          </div>
+          <div class="nv on">
+            <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-3"/></svg><span class="lb">图表</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">信号</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="12" r="1.6"/></svg><span class="lb">链路</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15H4.4a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.3-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11.5 4.6V4.4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.1"/></svg><span class="lb">设置</span>
+          </div>
+        </div>
+        <div class="bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ③ 链路 ==================== -->
+  <div class="cell" data-i="2">
+    <div class="cap"><b>③ 链路透视</b> · 后台在干什么</div>
+    <div class="phone">
+      <div class="notch"><span>21:08</span><div class="dots"><span class="dot-ind"></span><span class="dot-ind"></span><span class="dot-ind"></span></div></div>
+      <div class="body">
+        <div class="topbar">
+          <div class="sym"><span class="name">后台实时流</span></div>
+          <div class="live"><span class="pulse"></span>11 个组合</div>
+        </div>
+
+        <div class="scroll" style="display:flex;flex-direction:column;">
+          <div class="strip">
+            <span class="combo"><i></i>BTC 15m</span>
+            <span class="combo"><i></i>ETH 15m</span>
+            <span class="combo warn"><i></i>BNB 5m</span>
+            <span class="combo idle"><i></i>SOL 1h</span>
+          </div>
+
+          <div class="filterrow">
+            <span class="fchip on">全部</span>
+            <span class="fchip">结构</span>
+            <span class="fchip">信号</span>
+            <span class="fchip">推送</span>
+          </div>
+
+          <div class="stream" id="stream"></div>
+
+          <div class="streamfoot">
+            <span>● 跟随 · 2.0s 刷新</span>
+            <span>1,204 行/时</span>
+          </div>
+        </div>
+
+        <div class="nav">
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 16 3-8h4"/></svg><span class="lb">总览</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-3"/></svg><span class="lb">图表</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">信号</span>
+          </div>
+          <div class="nv on">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="12" r="1.6"/></svg><span class="lb">链路</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15H4.4a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.3-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11.5 4.6V4.4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.1"/></svg><span class="lb">设置</span>
+          </div>
+        </div>
+        <div class="bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ④ 信号 ==================== -->
+  <div class="cell" data-i="3">
+    <div class="cap"><b>④ 信号列表</b> · 历史与配对</div>
+    <div class="phone">
+      <div class="notch"><span>21:08</span><div class="dots"><span class="dot-ind"></span><span class="dot-ind"></span><span class="dot-ind"></span></div></div>
+      <div class="body">
+        <div class="topbar">
+          <div class="sym"><span class="name">信号</span><span class="badge">47</span></div>
+          <div class="live" style="color:#B9B4CC">今日 6 条</div>
+        </div>
+
+        <div class="scroll">
+          <div class="filterrow">
+            <span class="fchip on">全部</span>
+            <span class="fchip">成立</span>
+            <span class="fchip">暂定</span>
+            <span class="fchip">已取消</span>
+          </div>
+
+          <div class="scard s1">
+            <div class="sh"><div class="l"><span class="tt" style="color:#DB8A76">段一卖</span><span class="chip ok">成立</span></div><span class="px">84,168.0</span></div>
+            <div class="meta"><span>20:45 UTC · 比值 0.59</span><span>BTC 15m</span></div>
+          </div>
+
+          <div class="scard b1">
+            <div class="sh"><div class="l"><span class="tt" style="color:#E0AC4B">段一买</span><span class="chip pend">暂定</span></div><span class="px">82,540.0</span></div>
+            <div class="meta"><span>19:30 UTC · 比值 0.68</span><span>BTC 15m</span></div>
+          </div>
+
+          <div class="scard b2">
+            <div class="sh"><div class="l"><span class="tt" style="color:#62B8B6">二买</span><span class="chip ok">成立</span></div><span class="px">3,142.8</span></div>
+            <div class="meta"><span>18:15 UTC · 同枢第 1 次</span><span>ETH 15m</span></div>
+          </div>
+
+          <div class="scard dead s2">
+            <div class="sh"><div class="l"><span class="tt" style="color:#8C8C8C">二卖</span><span class="chip cancel">已取消</span></div><span class="px">3,198.4</span></div>
+            <div class="meta"><span>17:00 UTC · 同段内被打穿</span><span>ETH 15m</span></div>
+          </div>
+
+          <div class="scard b3">
+            <div class="sh"><div class="l"><span class="tt" style="color:#A08BD8">三买</span><span class="chip ok">成立</span></div><span class="px">612.40</span></div>
+            <div class="meta"><span>15:45 UTC · ZG 上方企稳</span><span>BNB 5m</span></div>
+          </div>
+
+          <div class="scard dead b1">
+            <div class="sh"><div class="l"><span class="tt" style="color:#8C8C8C">一买</span><span class="chip cancel">已取消</span></div><span class="px">611.90</span></div>
+            <div class="meta"><span>14:20 UTC · 创新低破位</span><span>BNB 5m</span></div>
+          </div>
+
+          <div class="scard b3">
+            <div class="sh"><div class="l"><span class="tt" style="color:#8FB3A8">补全买</span><span class="chip ok">成立</span></div><span class="px">2,988.1</span></div>
+            <div class="meta"><span>13:05 UTC · 相邻段创新极值 · 无中枢</span><span>ETH 1h</span></div>
+          </div>
+
+          <div class="scard s2">
+            <div class="sh"><div class="l"><span class="tt" style="color:#D48AAD">段二卖</span><span class="chip ok">成立</span></div><span class="px">84,310.0</span></div>
+            <div class="meta"><span>11:40 UTC · 同枢第 1 次</span><span>BTC 15m</span></div>
+          </div>
+
+          <div class="scard s3">
+            <div class="sh"><div class="l"><span class="tt" style="color:#93A7D4">三卖</span><span class="chip ok">成立</span></div><span class="px">83,760.0</span></div>
+            <div class="meta"><span>10:15 UTC · 反弹不升破 ZG</span><span>BTC 15m</span></div>
+          </div>
+        </div>
+
+        <div class="nav">
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 16 3-8h4"/></svg><span class="lb">总览</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-3"/></svg><span class="lb">图表</span>
+          </div>
+          <div class="nv on">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">信号</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="12" r="1.6"/></svg><span class="lb">链路</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15H4.4a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.3-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11.5 4.6V4.4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.1"/></svg><span class="lb">设置</span>
+          </div>
+        </div>
+        <div class="bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ⑤ 设置 ==================== -->
+  <div class="cell" data-i="4">
+    <div class="cap"><b>⑤ 通知与设置</b> · 手机上唯一必配</div>
+    <div class="phone">
+      <div class="notch"><span>21:08</span><div class="dots"><span class="dot-ind"></span><span class="dot-ind"></span><span class="dot-ind"></span></div></div>
+      <div class="body">
+        <div class="topbar">
+          <div class="sym"><span class="name">设置</span></div>
+        </div>
+
+        <div class="scroll">
+          <div class="ghd">推送通道</div>
+          <div class="group">
+            <div class="row">
+              <div class="rl"><span class="rt">系统通知栏</span><span class="rs">本机 · Termux 桥接</span></div>
+              <div class="sw on"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="rl"><span class="rt">Telegram</span><span class="rs">未配置 Token</span></div>
+              <div class="sw"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="rl"><span class="rt">钉钉 Webhook</span><span class="rs">未配置</span></div>
+              <div class="sw"><i></i></div>
+            </div>
+          </div>
+
+          <div class="ghd">预警规则</div>
+          <div class="group">
+            <div class="row">
+              <div class="rl"><span class="rt">暂定点也推送</span><span class="rs">不加此开关只推已坐实</span></div>
+              <div class="sw on"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="rl"><span class="rt">轻提示静音</span><span class="rs">暂定信号不响铃</span></div>
+              <div class="sw on"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="rl"><span class="rt">启动基线过滤</span><span class="rs">只推开启后产生的信号</span></div>
+              <div class="sw on"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="rl"><span class="rt">同段合并</span><span class="rs">锚定段相同且价差 ≤0.5%</span></div>
+              <div class="sw on"><i></i></div>
+            </div>
+          </div>
+
+          <div class="ghd">运行</div>
+          <div class="group">
+            <div class="row">
+              <div class="rl"><span class="rt">后台保活</span><span class="rs">4 进程 · 已运行 3h 12m</span></div>
+              <div class="sw on"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="rl"><span class="rt">数据库</span><span class="rs">monitor.db · 428 MB</span></div>
+              <span class="chip ok">正常</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="nav">
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M3 13h4l3-8 4 16 3-8h4"/></svg><span class="lb">总览</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20v-3"/></svg><span class="lb">图表</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">信号</span>
+          </div>
+          <div class="nv">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="12" r="1.6"/></svg><span class="lb">链路</span>
+          </div>
+          <div class="nv on">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15H4.4a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.3-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11.5 4.6V4.4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a2 2 0 1 1 0 4h-.1"/></svg><span class="lb">设置</span>
+          </div>
+        </div>
+        <div class="bar"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ---------- 按查询参数只显示指定屏：?f=0,1 ---------- */
+(function(){
+  var q = new URLSearchParams(location.search);
+  var f = q.get('f');
+  if(!f) return;
+  var keep = f.split(',').map(Number);
+  document.querySelectorAll('.cell').forEach(function(c){
+    if(keep.indexOf(Number(c.dataset.i)) < 0) c.classList.add('hide');
+  });
+})();
+
+/* ---------- K 线图（确定性伪随机，保证每次截图一致） ---------- */
+(function(){
+  var host = document.getElementById('chartCanvas');
+  if(!host) return;
+  var seed = 20261107;
+  function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+
+  var N = 54, bars = [], p = 83400;
+  for(var i=0;i<N;i++){
+    var drift = (i > 12 && i < 26) ? 82 : (i > 30 && i < 42 ? -68 : 22);
+    var o = p;
+    var c = o + drift + (rnd()-0.5)*460;
+    var hi = Math.max(o,c) + rnd()*260;
+    var lo = Math.min(o,c) - rnd()*260;
+    bars.push({o:o,c:c,h:hi,l:lo});
+    p = c;
+  }
+  /* 平移整段，使末根收盘精确等于展示价 84,168 */
+  var SHOW_LAST = 84168;
+  var off = SHOW_LAST - bars[N-1].c;
+  bars.forEach(function(b){ b.o+=off; b.c+=off; b.h+=off; b.l+=off; });
+  var W = 371, H = 452, padT = 16, padB = 18, padR = 46, padL = 4;
+  var plotW = W - padL - padR, plotH = H - padT - padB;
+  var lo = Math.min.apply(null, bars.map(function(b){return b.l;}));
+  var hi = Math.max.apply(null, bars.map(function(b){return b.h;}));
+  var pad = (hi-lo)*0.10; lo -= pad; hi += pad;
+  function Y(v){ return padT + (hi - v) / (hi - lo) * plotH; }
+  var bw = plotW / N;
+  function X(i){ return padL + bw*(i+0.5); }
+
+  var s = '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+
+  /* 网格 + 右侧价格轴（最新价标签附近跳过刻度文字，避免叠字） */
+  var steps = 5;
+  for(var g=0; g<=steps; g++){
+    var y = padT + plotH*g/steps;
+    var val = hi - (hi-lo)*g/steps;
+    s += '<line x1="'+padL+'" y1="'+y.toFixed(1)+'" x2="'+(padL+plotW)+'" y2="'+y.toFixed(1)+
+         '" stroke="#1B1B1F" stroke-width="1"/>';
+    if(Math.abs(val - 84168) > (hi-lo)*0.055){
+      s += '<text x="'+(W-6)+'" y="'+(y+3.5).toFixed(1)+'" fill="#74747F" font-size="9" '+
+           'font-family="Consolas,monospace" text-anchor="end">'+Math.round(val).toLocaleString()+'</text>';
+    }
+  }
+
+  /* 中枢矩形（落在 i=14..27 区间的中部） */
+  var segBars = bars.slice(14, 28);
+  var segHi = Math.max.apply(null, segBars.map(function(b){return b.h;}));
+  var segLo = Math.min.apply(null, segBars.map(function(b){return b.l;}));
+  var zsTop = segHi - (segHi-segLo)*0.20;
+  var zsBot = segLo + (segHi-segLo)*0.20;
+  s += '<rect x="'+X(14)+'" y="'+Y(zsTop)+'" width="'+(X(27)-X(14))+'" height="'+(Y(zsBot)-Y(zsTop))+
+       '" fill="rgba(124,92,255,.14)" stroke="#7C5CFF" stroke-width="1" stroke-dasharray="3 2" rx="2"/>';
+  s += '<text x="'+(X(14)+4)+'" y="'+(Y(zsTop)-4)+'" fill="#9B82FF" font-size="8" '+
+       'font-family="Consolas,monospace" style="paint-order:stroke" stroke="#0E0E10" stroke-width="2.4">'+
+       'ZG '+Math.round(zsTop).toLocaleString()+'</text>';
+
+  /* 笔（折线，贯穿若干顶底） */
+  var biIdx = [2, 9, 15, 21, 28, 35, 42, 49];
+  var pts = biIdx.map(function(i){
+    var b = bars[i];
+    var isTop = (i===9||i===21||i===35||i===49);
+    return [X(i), Y(isTop ? b.h : b.l)];
+  });
+  var d = pts.map(function(pt,k){ return (k?'L':'M')+pt[0].toFixed(1)+','+pt[1].toFixed(1); }).join(' ');
+  s += '<path d="'+d+'" fill="none" stroke="#8F7BE0" stroke-width="1.5" stroke-linejoin="round" opacity=".85"/>';
+
+  /* 段（更粗的一层，覆盖中间若干笔） */
+  var segPts = [pts[0], pts[2], pts[4], pts[6], pts[7]];
+  var ds = segPts.map(function(pt,k){ return (k?'L':'M')+pt[0].toFixed(1)+','+pt[1].toFixed(1); }).join(' ');
+  s += '<path d="'+ds+'" fill="none" stroke="#7D9AD6" stroke-width="2.4" stroke-linejoin="round" opacity=".55"/>';
+
+  /* K 线 */
+  for(var i=0;i<N;i++){
+    var b = bars[i];
+    var up = b.c >= b.o;
+    var col = up ? '#F6465D' : '#0ECB81';
+    var x = X(i);
+    s += '<line x1="'+x.toFixed(1)+'" y1="'+Y(b.h).toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+Y(b.l).toFixed(1)+
+         '" stroke="'+col+'" stroke-width="1" opacity=".9"/>';
+    var yo = Y(Math.max(b.o,b.c)), yc = Y(Math.min(b.o,b.c));
+    var h = Math.max(1, yc-yo);
+    s += '<rect x="'+(x-bw*0.33).toFixed(1)+'" y="'+yo.toFixed(1)+'" width="'+(bw*0.66).toFixed(1)+
+         '" height="'+h.toFixed(1)+'" fill="'+col+'" opacity=".92"/>';
+  }
+
+  /* 买卖点标记 */
+  function mark(i, y, color, label, dir){
+    var x = X(i);
+    var ty = dir === 'up' ? y - 12 : y + 17;
+    s += '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3.4" fill="'+color+
+         '" stroke="#0E0E10" stroke-width="1.2"/>';
+    s += '<text x="'+x.toFixed(1)+'" y="'+ty.toFixed(1)+'" fill="'+color+'" font-size="9" '+
+         'font-weight="700" text-anchor="middle" style="paint-order:stroke" stroke="#0E0E10" stroke-width="2.6" '+
+         'stroke-linejoin="round" font-family="PingFang SC,Microsoft YaHei,sans-serif">'+label+'</text>';
+  }
+  mark(9,  Y(bars[9].h), '#DB8A76', '一卖', 'up');
+  mark(21, Y(bars[21].h), '#DB8A76', '一卖', 'up');
+  mark(35, Y(bars[35].l), '#E0AC4B', '一买', 'down');
+  mark(42, Y(bars[42].l), '#62B8B6', '二买', 'down');
+
+  /* 末根虚线段（provisional） */
+  s += '<path d="M'+X(49).toFixed(1)+','+Y(bars[49].h).toFixed(1)+' L'+X(53).toFixed(1)+','+Y(bars[53].c).toFixed(1)+
+       '" stroke="#F0A42B" stroke-width="1.6" stroke-dasharray="3 3" opacity=".9"/>';
+
+  /* 最新价横线 */
+  var lastY = Y(bars[N-1].c);
+  s += '<line x1="'+padL+'" y1="'+lastY.toFixed(1)+'" x2="'+(padL+plotW)+'" y2="'+lastY.toFixed(1)+
+       '" stroke="#F6465D" stroke-width=".9" stroke-dasharray="4 3" opacity=".55"/>';
+  s += '<rect x="'+(padL+plotW)+'" y="'+(lastY-7).toFixed(1)+'" width="'+(padR-2)+'" height="14" '+
+       'fill="#F6465D" rx="2"/>';
+  s += '<text x="'+(padL+plotW+4)+'" y="'+(lastY+3.2).toFixed(1)+'" fill="#fff" font-size="8" '+
+       'font-family="Consolas,monospace" font-weight="700">84168</text>';
+
+  s += '</svg>';
+  host.innerHTML = s;
+})();
+
+/* ---------- 实时流 ---------- */
+(function(){
+  var host = document.getElementById('stream');
+  if(!host) return;
+  var lines = [
+    ['20:46:31','K线','c-dim','BTCUSDT 15m  拉取 500 根  耗时 218ms'],
+    ['20:46:31','笔','c-pri','czsc 笔 12 条  末笔端点 83,140 → 84,168'],
+    ['20:46:32','段','c-acc','段 5 条  末段 [83,140 → 84,168]  provisional=true'],
+    ['20:46:33','中枢','c-dim','段中枢 3 个  末枢 ZG 83,420 / ZD 81,820'],
+    ['20:46:33','判定','c-dim','笔级趋势前提：同向中枢链 1 条 &lt; 2 → 笔级跳过'],
+    ['20:46:34','门','c-dim','段长 4 ≥ 3 ✓  段中枢存在 ✓'],
+    ['20:46:35','K线','c-dim','ETHUSDT 15m  拉取 500 根  耗时 194ms'],
+    ['20:46:36','笔','c-pri','czsc 笔 9 条  末笔 provisional=false'],
+    ['20:46:37','判定','c-dim','ETH 段背驰 0.88 ≥ 0.75 → 窗口未开'],
+    ['20:46:58','K线','c-dim','BNBUSDT 5m  拉取 500 根  耗时 176ms'],
+    ['20:46:59','段','c-acc','BNB 末段 extent=1.42x  离开段已定位'],
+    ['20:47:02','K线','c-dim','BTCUSDT 15m  收 84168.0  ← 已有 499/500 根，追加 1 根'],
+    ['20:47:02','笔','c-pri','重建 12 笔（末笔 provisional=true，端点 83140 → 84168）'],
+    ['20:47:03','段','c-acc','末段 = 离开段 provisional  力度 8.16  进入段 13.91  比值 0.59'],
+    ['20:47:03','中枢','c-dim','识别 3 个段中枢，末枢 [81820, 83420]  body_end=#412'],
+    ['20:47:03','判定','c-warn','段背驰 window OPEN（0.59 &lt; 0.75）→ 进候选'],
+    ['20:47:03','门','c-dim','段长≥3 ✓  离开段在末枢后 ✓  前有同向确认段 ✓'],
+    ['20:47:04','信号','c-buy','【段一买】BTCUSDT 15m @ 84168.0  暂定'],
+    ['20:47:04','去重','c-dim','槽位 seg_buy1 空 → 登记锚点 seg#18 / 84168.0'],
+    ['20:47:04','涨停','c-dim','BTCUSDT 1h 无同向中枢链 → 共振标签 = 无'],
+    ['20:47:05','推送','c-ok','termux queue ← 1794053994685084800.json  high/sound'],
+    ['20:47:05','通知','c-ok','通知栏已弹出：段一买 BTCUSDT 15m'],
+    ['20:47:06','K线','c-dim','ETHUSDT 15m  收 3142.80  追加 1 根'],
+    ['20:47:06','笔','c-pri','重建 9 笔（末笔 provisional=false）'],
+    ['20:47:07','判定','c-dim','段背驰 window CLOSED（0.91 ≥ 0.75）→ 跳过'],
+    ['20:47:08','K线','c-dim','BNBUSDT 5m  收 612.40  追加 1 根'],
+    ['20:47:08','信号','c-buy','【三买】BNBUSDT 5m @ 612.40  成立'],
+    ['20:47:09','作废','c-warn','回放 point_broken → 二卖 ETH 3198.4 已打穿，撤槽位'],
+    ['20:47:09','推送','c-ok','termux queue ← 1794054001122334455.json  normal'],
+    ['20:47:10','心跳','c-dim','4 进程存活  panel:8512 chartapi:8765 monitor ✓ watchdog ✓'],
+  ];
+  var html = '';
+  lines.forEach(function(l, i){
+    var hl = (i === 17 || i === 20) ? ' hl' : '';
+    html += '<div class="ln'+hl+'"><span class="t">'+l[0]+'</span>'+
+            '<span class="tag '+l[2]+'">'+l[1]+'</span>'+
+            '<span class="msg">'+l[3]+'</span></div>';
+  });
+  html += '<div class="ln"><span class="t">20:47:11</span><span class="tag c-dim">···</span>'+
+          '<span class="cursor"></span></div>';
+  host.innerHTML = html;
+})();
+</script>
+</body>
+</html>

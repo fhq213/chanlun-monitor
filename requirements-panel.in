@@ -1,0 +1,11 @@
+# 面板依赖（可视化）——人类维护的顶层依赖清单
+# 用 pip-compile 生成 requirements-panel.lock：
+#   pip-compile requirements-panel.in -o requirements-panel.lock
+#
+# 注意：panel.lock 包含 core 依赖的传递闭包，因为面板也需要引擎/数据层。
+# 如需纯面板环境（不含监控进程依赖），用 --no-deps 或单独 compile。
+
+-r requirements-core.in
+
+plotly>=5.15
+streamlit>=1.30
